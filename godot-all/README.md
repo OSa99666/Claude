@@ -13,6 +13,6 @@ committed) and writes `sims/sims.json` (title, UDP ports from each sim's config)
 
 ## Rollback
 
-The seven-window mode is unchanged and still the default: `./run-all.sh` (or each sim's own `run.sh`).  Git tag / commit of the state before
-the one-window viewer was added: `pre-one-window` (790ba9e).  The only change in the simulations' scenes is a guard in `_set_window_title`
+The seven-window mode is unchanged and still the default: `./run-all.sh` (or each sim's own `run.sh`).  Commit of the state before the one-window viewer
+was added: `790ba9e` (`git checkout 790ba9e`; a local tag `pre-one-window` points to it, but tags could not be pushed from the cloud session).  The only change in the simulations' scenes is a guard in `_set_window_title`
 (returns if the node has the meta "embedded").

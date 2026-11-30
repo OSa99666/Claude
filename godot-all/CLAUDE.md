@@ -1,7 +1,7 @@
 # Project context: godot-all (one-window viewer, optional)
 
 User request: one Godot window running all simulation views as tabs, with an option to roll back to the seven-window mode (kept as the default;
-git tag `pre-one-window` = commit 790ba9e).  `main.gd` builds a TabContainer; per simulation a SubViewportContainer (stretch) + SubViewport
+commit 790ba9e; the tag `pre-one-window` exists only locally, pushing tags was refused).  `main.gd` builds a TabContainer; per simulation a SubViewportContainer (stretch) + SubViewport
 (own_world_3d) with `sims/<id>/main.tscn` instanced (copied by `tools/sync.py`; `sims/` is generated and git-ignored).  The viewer sets meta
 "embedded" (scene must not set the window title) and the scene's `port` / `cmd_port` before `add_child`; `--mode mock|plc` after `--` is read by
 the viewer (title) and by every scene (own argument parsing).  Only the visible tab gets input (`gui_disable_input`), the scenes' camera keys
