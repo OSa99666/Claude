@@ -701,19 +701,23 @@ func _build_cell() -> void:
 	beam.material_override = beam_mat
 	beam.visible = false
 	arm_pivot.add_child(beam)
-	# holder: two clamp jaws across the belt at the work position (no support frame)
-	for k in [clamp_a, clamp_b]:
-		var cm := BoxMesh.new()
-		cm.size = Vector3(0.7, 0.075, 0.1)
-		(k as MeshInstance3D).mesh = cm
-		(k as MeshInstance3D).material_override = steel
-		(k as MeshInstance3D).position = Vector3(0, BELT_TOP + 0.12, CONV_Z)
-		add_child(k)
-	_label3d("Holder  (R_YH02 / R_YL02)", Vector3(0.0, BELT_TOP + 1.0, CONV_Z - 1.0), 26)
-	# holder LEDs on the top of the clamp jaw: commands (R_YH02 / R_YL02), feedbacks (R_XGH02 / R_XGL02)
+	# holder: built like the gripper (round rod + two jaws sliding in it) but lying on its side: the rod runs across the belt
+	# just beyond the downstream end of the item at the work position, the jaws point horizontally at the item
+	var holder := Node3D.new()
+	holder.position = Vector3(0.49, BELT_TOP + 0.24, CONV_Z)
+	add_child(holder)
+	var holder_vis := Node3D.new()
+	holder_vis.position = Vector3(-0.27, 0.0, 0.0)
+	holder_vis.rotation.z = -PI / 2.0                                  # jaws (down in the gripper) now point to -X, at the item
+	holder.add_child(holder_vis)
+	var hj := _gripper_model(holder_vis, steel)
+	clamp_a = hj[0]
+	clamp_b = hj[1]
+	_label3d("Holder  (R_YH02 / R_YL02)", Vector3(0.5, BELT_TOP + 1.0, CONV_Z - 1.0), 26)
+	# holder LEDs on the rod: commands (R_YH02 / R_YL02), feedbacks (R_XGH02 / R_XGL02)
 	for li in 4:
 		var kk: String = ["c_hh", "c_hl", "hh", "hl"][li]
-		_led_at(kk, clamp_a, Vector3(-0.27 + 0.18 * float(li), 0.0375 + 0.045, 0.0), 0.045)
+		_led_at(kk, holder, Vector3(0.0, 0.1, -0.45 + 0.3 * float(li)), 0.05)
 	# item pool for the transport (slots 1..10)
 	for i in 10:
 		var it := _make_item()
@@ -1106,8 +1110,8 @@ func _process(delta: float) -> void:
 	((store_item.get_meta("mat")) as StandardMaterial3D).albedo_color = ITEM_GREY
 	# holder clamp jaws across the belt (closed = High)
 	var ch := 0.5 - 0.15 * hpos
-	clamp_a.position.z = CONV_Z + ch
-	clamp_b.position.z = CONV_Z - ch
+	clamp_a.position.z = ch
+	clamp_b.position.z = -ch
 	# paint spray: cone from the gun nozzle to the item in the holder
 	beam.visible = spraying
 	if spraying:
