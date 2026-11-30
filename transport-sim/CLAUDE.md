@@ -40,3 +40,4 @@ shared findings: CODESYS 1000 ms publishing-interval issue and `publishing_inter
 - Motors lowered to belt-frame height (axis y=0, shaft tip enters the conveyor side frame); ejector housing ends rounded (`_rcyl_mesh`); item-in-front sensors same size as the gate detector (0.025 m arms, 0.05x0.04x0.05 head).  Not run in Godot.
 - Godot window title: `<project name>  (PLC Controlled)` (`run.sh --no-mock`, or started directly) or `(Mock PLC)` (run.sh default), set with `DisplayServer.window_set_title` so Godot's own " (DEBUG)" suffix is gone (`--mode mock|plc` after `--`).  Not run in Godot - user checks.
 - Window title is re-applied every 0.5 s by a Timer (Godot overwrote the one-time title with its own " (DEBUG)" title).  Not run in Godot - user checks.
+- CONFIRMED by the user: the window title reads correctly with the re-applied title (PLC Controlled).
