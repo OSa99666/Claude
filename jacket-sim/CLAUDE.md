@@ -17,3 +17,4 @@ hub's CLAUDE.md.  OPC UA folder `JacketTank` (standalone), hub folder `Simulatio
   WRITTEN WITHOUT RUNNING GODOT - the user checks it.
 - Tests: `python -m pytest -q` in `jacket-sim` (9 pass).  Never put passwords/tokens in the repo.
 - Godot (user request): the control panel is semi-transparent (`_style_panel()`).
+- CONFIRMED by the user: the model runs fine with a real PLC (MPC) and matches the CODESYS simulation (the earlier assumptions on Kalman filter / matrix order / y=C x_next are settled).
