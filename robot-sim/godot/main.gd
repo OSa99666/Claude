@@ -577,7 +577,7 @@ func _build_cell() -> void:
 	_box(Vector3(1.4, 0.12, 2.4), Vector3(STORE_X - 0.1, 0.0, 0.0), _mat(FLOOR_DARK), self)               # store
 	_box(Vector3(0.9, BELT_TOP, 0.9), Vector3(STORE_X, BELT_TOP / 2.0, 0.0), _mat(BIN, 1.0, 0.2), self)  # store pedestal
 	var yel := _mat(Color(0.9, 0.85, 0.05))
-	_fence(-5.3, 5.1, -2.55, 5.75, yel)                                                          # safety fence around the cell
+	_fence(-3.45, 5.1, -2.55, 5.75, yel)                                                          # safety fence around the cell
 	# conveyor like in the transport simulation: belt with metal side frames, legs, moving stripes, motor
 	var bl := BELT_LEN
 	var x0 := BELT_X0
@@ -610,7 +610,7 @@ func _build_cell() -> void:
 	_box(Vector3(0.09, 0.09, 1.33), Vector3(1.0, BELT_TOP + 1.1, CONV_Z), steel, self)
 	_label3d("Work position", Vector3(1.0, BELT_TOP + 1.5, CONV_Z), 26)
 	# conveyor motor (rounded housing, cooling fins at the non-drive end, shaft into the side frame), beside the belt start
-	var mpos := Vector3(-0.2, BELT_TOP - 0.1, CONV_Z + 0.895)
+	var mpos := Vector3(-0.2, BELT_TOP + 0.01, CONV_Z + 0.895)       # shaft axis at the height of the side frame, tip inside the frame
 	var mbody := _add_motor(mpos, Vector3(0, 0, -1), 3.0)
 	motor_mat = _mat(METAL, 1.0, 0.5)
 	mbody.material_override = motor_mat
@@ -889,13 +889,14 @@ func _fabric_material() -> StandardMaterial3D:
 	var img := Image.create(32, 32, true, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 	for i in 32:
-		for k in 2:
-			img.set_pixel(i, k, Color(0.55, 0.57, 0.6, 1.0))
-			img.set_pixel(k, i, Color(0.55, 0.57, 0.6, 1.0))
+		for k in 3:
+			img.set_pixel(i, k, Color(0.6, 0.62, 0.66, 1.0))
+			img.set_pixel(k, i, Color(0.6, 0.62, 0.66, 1.0))
 	img.generate_mipmaps()
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = ImageTexture.create_from_image(img)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.08
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	m.metallic = 0.6
@@ -927,7 +928,7 @@ func _fence(x0: float, x1: float, z0: float, z1: float, yel: Material) -> void:
 	var sides := [[Vector3(x0, 0, z0), Vector3(x1, 0, z0)], [Vector3(x1, 0, z0), Vector3(x1, 0, z1)],
 		[Vector3(x1, 0, z1), Vector3(x0, 0, z1)], [Vector3(x0, 0, z1), Vector3(x0, 0, z0)]]
 	# cuts per side: [centre along the side (m from its start), width, kind]
-	var cuts := {0: [[-1.5 - x0, 1.2, "gate"]], 1: [[CONV_Z - z0, 1.9, "entry"]]}
+	var cuts := {0: [[-1.5 - x0, 1.2, "gate"]], 1: [[CONV_Z - z0, 1.9, "entry"]], 3: [[z1, 1.9, "feed"]]}
 	for si in 4:
 		var pa: Vector3 = sides[si][0]
 		var pb: Vector3 = sides[si][1]
@@ -955,6 +956,8 @@ func _fence(x0: float, x1: float, z0: float, z1: float, yel: Material) -> void:
 				_box(Vector3(0.04, 0.14, 0.04) + Vector3(0.0, 0.0, 0.0), gp + dirv * (dw / 2.0 - 0.14) + side_n * 0.08 + Vector3(0, 0.95, 0), _mat(Color(0.7, 0.7, 0.72), 1.0, 0.6), self)   # handle
 				_box(Vector3(0.12, 0.18, 0.08), pa + dirv * (cc - cw / 2.0) + side_n * 0.08 + Vector3(0, 1.05, 0), _mat(Color(0.8, 0.1, 0.1)), self)    # safety switch
 				_label3d("Gate", gp + Vector3(0, h + 0.3, 0), 24)
+			elif str(cu[2]) == "feed":
+				_label3d("Feed  (untreated items)", gp + Vector3(0, h + 0.3, 0), 24)
 			else:
 				_label3d("Pickup  (treated items)", gp + Vector3(0, h + 0.3, 0), 24)
 		spans.append([cur, total])
