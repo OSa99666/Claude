@@ -19,7 +19,8 @@ cycle_ms = 10
 rotation_time_s   = 4.0      # lrRobotRotationTime
 extend_time_s     = 4.0      # lrRobotExtendTime
 processing_time_s = 10.0     # lrProcessingTime
-pulse_hold_s      = 0.3      # BH01 / BH02 are held this long (a 10 ms pulse would be missed over OPC UA)
+pulse_hold_s      = 0.3      # BH01 is held this long (a 10 ms pulse would be missed over OPC UA)
+store_clear_deg   = 30.0     # BH02 goes high when the arm has rotated this far from the store with the item gripped
 
 [visual]
 host         = "127.0.0.1"   # where Godot listens for state (UDP)

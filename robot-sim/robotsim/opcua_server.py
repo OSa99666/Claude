@@ -27,7 +27,7 @@ PLC_TO_SIM = {"R_YH11": ("Transport to High (motor start)", B), "R_YH01": ("Grip
               "R_YR": ("PLC to robot interface - commands/states", I16), "R_YG": ("PLC to robot interface - FSM state", I16)}
 SIM_TO_PLC = {"R_XGH11": ("Transport High state (motor running)", B), "R_XGH01": ("Gripper High state", B),
               "R_XGL01": ("Gripper Low state", B), "R_XGH02": ("Holder High state", B), "R_XGL02": ("Holder Low state", B),
-              "R_BH01": ("Robot has gripped the item", B), "R_BH02": ("Robot has cleared the item store", B),
+              "R_BH01": ("Robot has gripped the item", B), "R_BH02": ("Robot has gripped the item and rotated away from the store", B),
               "R_XR": ("Robot to PLC interface - commands/states", I16), "R_XG": ("Robot to PLC interface - FSM state", I16)}
 ALL = {**PLC_TO_SIM, **SIM_TO_PLC}
 
