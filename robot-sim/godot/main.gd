@@ -705,7 +705,7 @@ func _build_cell() -> void:
 	# holder: built like the gripper (round rod + two jaws sliding in it) but lying on its side: the rod runs across the belt
 	# just beyond the downstream end of the item at the work position, the jaws point horizontally at the item
 	var holder := Node3D.new()
-	holder.position = Vector3(-0.67, BELT_TOP + 0.24, CONV_Z)
+	holder.position = Vector3(-0.4, BELT_TOP + 0.24, CONV_Z)
 	add_child(holder)
 	var holder_vis := Node3D.new()
 	holder_vis.position = Vector3(0.27, 0.0, 0.0)
@@ -714,7 +714,7 @@ func _build_cell() -> void:
 	var hj := _gripper_model(holder_vis, steel, 2.5)                   # jaws 2.5 x longer
 	clamp_a = hj[0]
 	clamp_b = hj[1]
-	_label3d("Holder  (R_YH02 / R_YL02)", Vector3(-0.5, BELT_TOP + 1.0, CONV_Z - 1.0), 26)
+	_label3d("Holder  (R_YH02 / R_YL02)", Vector3(-0.3, BELT_TOP + 1.0, CONV_Z - 1.0), 26)
 	# holder LEDs on the rod: commands (R_YH02 / R_YL02), feedbacks (R_XGH02 / R_XGL02)
 	for li in 4:
 		var kk: String = ["c_hh", "c_hl", "hh", "hl"][li]
