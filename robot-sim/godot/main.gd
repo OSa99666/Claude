@@ -524,14 +524,24 @@ func _gripper_model(parent: Node3D, mat: Material) -> Array:
 	_rod(1.2, 0.07, Vector3(0.0, 0.27, 0.0), mat, parent, Vector3.ZERO)                          # horizontal rod (axis Z)
 	var jaws: Array = []
 	for sgn in [1.0, -1.0]:                                                                       # short jaws, sliding inside the rod
-		jaws.append(_box(Vector3(0.3, 0.085, 0.08), Vector3(0.0, 0.19, float(sgn) * 0.5), mat, parent))
+		jaws.append(_box(Vector3(0.1, 0.185, 0.08), Vector3(0.0, 0.2075, float(sgn) * 0.5), mat, parent))   # visible part 0.085, the rest inside the rod
 	return jaws
 
 
-## Rounded rod (cylinder with rounded ends); the mesh axis is Z, `rot_deg` turns it (e.g. (0, 90, 0) -> along X).
-func _rod(length: float, radius: float, pos: Vector3, mat: Material, parent: Node3D, rot_deg := Vector3.ZERO) -> MeshInstance3D:
+## Rod with square profile and rounded edges (size: x = length direction).
+func _sq_rod(size: Vector3, pos: Vector3, mat: Material, parent: Node3D) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	mi.mesh = _rcyl_mesh(radius, length, minf(radius * 0.9, length * 0.45))
+	mi.mesh = _rbox_mesh(size, minf(0.05, 0.4 * minf(size.y, size.z)))
+	mi.material_override = mat
+	mi.position = pos
+	parent.add_child(mi)
+	return mi
+
+
+## Rounded rod (cylinder with rounded ends); the mesh axis is Z, `rot_deg` turns it (e.g. (0, 90, 0) -> along X).
+func _rod(length: float, radius: float, pos: Vector3, mat: Material, parent: Node3D, rot_deg := Vector3.ZERO, edge := -1.0) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _rcyl_mesh(radius, length, minf(radius * 0.9, length * 0.45) if edge < 0.0 else edge)
 	mi.material_override = mat
 	mi.position = pos
 	mi.rotation_degrees = rot_deg
@@ -566,10 +576,7 @@ func _build_cell() -> void:
 	_box(Vector3(1.4, 0.12, 2.4), Vector3(STORE_X - 0.1, 0.0, 0.0), _mat(FLOOR_DARK), self)               # store
 	_box(Vector3(0.9, BELT_TOP, 0.9), Vector3(STORE_X, BELT_TOP / 2.0, 0.0), _mat(BIN, 1.0, 0.2), self)  # store pedestal
 	var yel := _mat(Color(0.9, 0.85, 0.05))
-	_box(Vector3(10.4, 0.04, 0.08), Vector3(-0.1, 0.0, -2.55), yel, self)
-	_box(Vector3(10.4, 0.04, 0.08), Vector3(-0.1, 0.0, 5.75), yel, self)
-	_box(Vector3(0.08, 0.04, 8.4), Vector3(-5.3, 0.0, 1.6), yel, self)
-	_box(Vector3(0.08, 0.04, 8.4), Vector3(5.1, 0.0, 1.6), yel, self)
+	_fence(-5.3, 5.1, -2.55, 5.75, yel)                                                          # safety fence around the cell
 	# conveyor like in the transport simulation: belt with metal side frames, legs, moving stripes, motor
 	var bl := BELT_LEN
 	var x0 := BELT_X0
@@ -644,19 +651,19 @@ func _build_cell() -> void:
 	_box(Vector3(0.5, 0.5, 0.6), Vector3(-0.45, 0.2, 0.0), orgd, arm_pivot)                       # counterweight
 	arm_pivot.add_child(shoulder)
 	shoulder.position = SHOULDER
-	_sphere(0.2, Vector3.ZERO, orgd, shoulder)                                                      # A2 joint
-	_rod(L1, 0.15, Vector3(L1 / 2.0, 0.0, 0.0), org, shoulder, Vector3(0, 90, 0))                  # upper arm, joint to joint
+	_rod(0.4, 0.2, Vector3.ZERO, orgd, shoulder, Vector3.ZERO, 0.05)                                                    # A2 joint (rounded cylinder, axis Z)
+	_sq_rod(Vector3(L1, 0.26, 0.26), Vector3(L1 / 2.0, 0.0, 0.0), org, shoulder)                   # upper arm: square profile, joint to joint
 	shoulder.add_child(elbow)
 	elbow.position = Vector3(L1, 0.0, 0.0)
-	_sphere(0.18, Vector3.ZERO, orgd, elbow)                                                        # A3 joint
-	_rod(L2, 0.12, Vector3(L2 / 2.0, 0.0, 0.0), org, elbow, Vector3(0, 90, 0))                      # forearm
+	_rod(0.36, 0.17, Vector3.ZERO, orgd, elbow, Vector3.ZERO, 0.05)                                                     # A3 joint
+	_sq_rod(Vector3(L2, 0.22, 0.22), Vector3(L2 / 2.0, 0.0, 0.0), org, elbow)                      # forearm
 	elbow.add_child(a4_part)                                                                       # A4: roll joint (collar) on the forearm
 	a4_part.position = Vector3(L2 - 0.5, 0.0, 0.0)
-	_rod(0.28, 0.16, Vector3.ZERO, blk, a4_part, Vector3(0, 90, 0))
+	_rod(0.28, 0.17, Vector3.ZERO, blk, a4_part, Vector3(0, 90, 0))
 	elbow.add_child(wrist)
 	wrist.position = Vector3(L2, 0.0, 0.0)
-	_sphere(0.15, Vector3.ZERO, orgd, wrist)                                                        # A5 joint
-	_rod(0.28, 0.06, Vector3(0.14, 0.0, 0.0), steel, wrist, Vector3(0, 90, 0))                      # tool tube from the wrist to the gripper rod
+	_rod(0.3, 0.14, Vector3.ZERO, orgd, wrist, Vector3.ZERO, 0.05)                                                      # A5 joint
+	_sq_rod(Vector3(0.28, 0.1, 0.1), Vector3(0.14, 0.0, 0.0), steel, wrist)                        # tool tube to the gripper rod
 	wrist.add_child(a6_part)                                                                       # A6: flange roll joint (disc on the tube)
 	a6_part.position = Vector3(0.2, 0.0, 0.0)
 	_rod(0.06, 0.11, Vector3.ZERO, blk, a6_part, Vector3(0, 90, 0))
@@ -874,6 +881,30 @@ func _paint_pose(f: float) -> Vector3:
 			return Vector3(lerpf(float(a[1]), float(b[1]), e), lerpf(float(a[2]), float(b[2]), e), lerpf(float(a[3]), float(b[3]), e))
 	var l: Array = PAINT_KF[PAINT_KF.size() - 1]
 	return Vector3(float(l[1]), float(l[2]), float(l[3]))
+
+
+## Safety fence along the rectangle: yellow posts and rails, transparent mesh panels.
+func _fence(x0: float, x1: float, z0: float, z1: float, yel: Material) -> void:
+	var mesh := _mat(Color(0.25, 0.27, 0.3), 0.3)
+	var h := 1.4
+	var sides := [[Vector3(x0, 0, z0), Vector3(x1, 0, z0)], [Vector3(x1, 0, z0), Vector3(x1, 0, z1)],
+		[Vector3(x1, 0, z1), Vector3(x0, 0, z1)], [Vector3(x0, 0, z1), Vector3(x0, 0, z0)]]
+	for sd in sides:
+		var pa: Vector3 = sd[0]
+		var pb: Vector3 = sd[1]
+		var n := int(ceil(pa.distance_to(pb) / 1.3))
+		var dirv := (pb - pa) / float(n)
+		var seg := dirv.length()
+		var along_x := absf(dirv.x) > absf(dirv.z)
+		for i in n:
+			var c := pa + dirv * (float(i) + 0.5)
+			var psize := Vector3(seg, 0.02, 0.02) if along_x else Vector3(0.02, 0.02, seg)
+			_box(Vector3(psize.x if along_x else 0.02, h - 0.3, psize.z if not along_x else 0.02), c + Vector3(0, 0.15 + (h - 0.3) / 2.0, 0), mesh, self)
+			for ry in [0.15, h - 0.02]:
+				_box(Vector3(seg, 0.05, 0.05) if along_x else Vector3(0.05, 0.05, seg), c + Vector3(0, float(ry), 0), yel, self)
+		for i in n + 1:
+			var pp := pa + dirv * float(i)
+			_box(Vector3(0.08, h, 0.08), pp + Vector3(0, h / 2.0, 0), yel, self)
 
 
 func _clear_bin() -> void:
