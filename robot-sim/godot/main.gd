@@ -29,7 +29,7 @@ const SHOULDER := Vector3(0.25, 0.45, 0.0)   # A2 axis, relative to the turret (
 const L1 := 2.0                     # upper arm
 const L2 := 2.0                     # forearm
 const LW := 0.55                    # wrist centre -> grip point (tool pointing down)
-const TOOL_LOW := 0.74              # grip point height at pickup / drop (item mid-height)
+const TOOL_LOW := 0.78              # grip point height at pickup / drop (item mid-height)
 const TOOL_HIGH := 1.25             # grip point height while travelling
 const ITEM_OFF := 0.4               # item centre beyond the gripper tip
 const CONV_Z := 3.75                # transport centre line = item position at the holder
@@ -61,10 +61,15 @@ var park_gripper := Node3D.new()    # gripper parked on the tool rack
 var tool_gun := Node3D.new()        # paint gun on the tool flange
 var rack_gun := Node3D.new()        # paint gun parked on the tool rack
 var motor_mat := StandardMaterial3D.new()
+var falls: Array = []               # items rolling off the belt end into the green bin
+var bin_items: Array = [null, null, null, null]
+var fall_count := 0
+var last_delivered := -1
+const BIN_SLOTS := [Vector2(4.0, -0.34), Vector2(4.0, 0.34), Vector2(4.65, -0.34), Vector2(4.65, 0.34)]
 var stripes: Array = []
 var stripe_off := 0.0
 var BELT_X0 := -0.6
-var BELT_LEN := 4.9
+var BELT_LEN := 4.22                # ends where the model removes the item (position 360 ticks = 3.6 m)
 var clamp_b := MeshInstance3D.new()
 var item_nodes: Array[Node3D] = []
 var item_mesh: ArrayMesh
@@ -516,11 +521,22 @@ func _polar(rot_deg: float, r: float, y: float) -> Vector3:
 
 ## Gripper model on a parent: body + two jaws (jaws open / close along the local Z axis).  Returns [jaw_a, jaw_b].
 func _gripper_model(parent: Node3D, mat: Material) -> Array:
-	_box(Vector3(0.3, 0.14, 1.2), Vector3(0.0, 0.28, 0.0), mat, parent)
+	_rod(1.2, 0.07, Vector3(0.0, 0.27, 0.0), mat, parent, Vector3.ZERO)                          # horizontal rod (axis Z)
 	var jaws: Array = []
-	for sgn in [1.0, -1.0]:
-		jaws.append(_box(Vector3(0.4, 0.34, 0.08), Vector3(0.0, 0.0, float(sgn) * 0.5), mat, parent))
+	for sgn in [1.0, -1.0]:                                                                       # short jaws, sliding inside the rod
+		jaws.append(_box(Vector3(0.3, 0.085, 0.08), Vector3(0.0, 0.19, float(sgn) * 0.5), mat, parent))
 	return jaws
+
+
+## Rounded rod (cylinder with rounded ends); the mesh axis is Z, `rot_deg` turns it (e.g. (0, 90, 0) -> along X).
+func _rod(length: float, radius: float, pos: Vector3, mat: Material, parent: Node3D, rot_deg := Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _rcyl_mesh(radius, length, minf(radius * 0.9, length * 0.45))
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	parent.add_child(mi)
+	return mi
 
 
 ## Paint gun, grip point at the origin, nozzle pointing down.
@@ -568,9 +584,15 @@ func _build_cell() -> void:
 	var pitch := 0.49
 	for i in int(bl / pitch):
 		stripes.append(_box(Vector3(0.05, 0.012, 0.8), Vector3(x0 + pitch * float(i), BELT_TOP + 0.006, CONV_Z), _mat(Color(0.4, 0.42, 0.46)), self))
-	_box(Vector3(0.8, 0.4, 1.2), Vector3(4.3, 0.2, CONV_Z), _mat(BIN, 1.0, 0.1), self)                       # green bin at the end
+	# green bin below the belt end: open box (the delivered items roll into it)
+	var bmat := _mat(BIN, 1.0, 0.1)
+	_box(Vector3(1.37, 0.03, 1.5), Vector3(4.315, 0.015, CONV_Z), bmat, self)
+	_box(Vector3(0.04, 0.4, 1.5), Vector3(3.65, 0.2, CONV_Z), bmat, self)
+	_box(Vector3(0.04, 0.4, 1.5), Vector3(4.98, 0.2, CONV_Z), bmat, self)
+	for sz in [-1.0, 1.0]:
+		_box(Vector3(1.37, 0.4, 0.04), Vector3(4.315, 0.2, CONV_Z + float(sz) * 0.75), bmat, self)
 	_label3d("Transport  (R_YH11 / R_XGH11)", Vector3(2.0, 1.0, CONV_Z + 0.9), 26)
-	_label3d("Store", Vector3(STORE_X, 1.1, -1.0), 28)
+	_label3d("Store", Vector3(STORE_X, 0.22, -0.8), 28)                                              # at the base of the store pedestal
 	# dedicated work position: yellow marking on the belt + gate frame (like the detector gate in the transport simulation)
 	for sx in [-1.0, 1.0]:
 		_box(Vector3(0.04, 0.012, 0.84), Vector3(float(sx) * 0.42, BELT_TOP + 0.01, CONV_Z), yel, self)
@@ -587,18 +609,14 @@ func _build_cell() -> void:
 	_led_at("c_m", self, mpos + Vector3(0.0, 0.07 * 3.0 + 0.018, -0.096), 0.05)
 	_led_at("m", self, mpos + Vector3(0.0, 0.07 * 3.0 + 0.018, 0.096), 0.05)
 	_caption("Motor M1", self, mpos + Vector3(0, 0.55, 0), 26)
-	# the path of the item (arc around the robot, radius = item position)
-	var arc := _mat(PATH)
-	for i in 41:
-		var a := deg_to_rad(90.0 * float(i) / 40.0)
-		var ab := _box(Vector3(0.22, 0.02, 0.05), Vector3(-CONV_Z * cos(a), 0.01, CONV_Z * sin(a)), arc, self)
-		ab.rotation.y = a - PI / 2.0                               # along the arc
 	# tool rack on the arc: gripper and paint gun parked on two pedestals
-	for sl in [[GRIP_SLOT, "Gripper"], [GUN_SLOT, "Paint gun"]]:
+	for sl in [[GRIP_SLOT, "Gripper", RACK_Y + 0.14], [GUN_SLOT, "Paint gun", RACK_Y - 0.28]]:     # pedestal top = underside of the parked tool
 		var sv: Vector2 = sl[0]
+		var ph := float(sl[2])
 		var pp := _polar(sv.x, sv.y, 0.0)
-		_cyl(0.32, 0.46, Vector3(pp.x, 0.23, pp.z), _mat(Color(0.35, 0.37, 0.42), 1.0, 0.3))
-		_label3d(str(sl[1]), Vector3(pp.x, 1.55, pp.z), 24)
+		_cyl(0.32, ph, Vector3(pp.x, ph / 2.0, pp.z), _mat(Color(0.35, 0.37, 0.42), 1.0, 0.3))
+		var lp := _polar(sv.x, sv.y + 0.6, 0.22)                                                     # at the base of the pedestal, away from the robot
+		_label3d(str(sl[1]), lp, 26)
 	var gp := _polar(GRIP_SLOT.x, GRIP_SLOT.y, RACK_Y)
 	park_gripper.position = gp
 	park_gripper.rotation.y = deg_to_rad(GRIP_SLOT.x) + PI
@@ -622,26 +640,26 @@ func _build_cell() -> void:
 	var org := _mat(ORANGE, 1.0, 0.1)
 	var orgd := _mat(ORANGE_DARK, 1.0, 0.2)
 	var blk := _mat(Color(0.18, 0.18, 0.2), 1.0, 0.3)
-	_box(Vector3(0.62, 0.8, 0.8), Vector3(0.0, 0.2, 0.0), org, arm_pivot)                       # turret
+	_rod(0.8, 0.4, Vector3(0.0, 0.2, 0.0), org, arm_pivot, Vector3(90, 0, 0))                    # turret (rounded cylinder)
 	_box(Vector3(0.5, 0.5, 0.6), Vector3(-0.45, 0.2, 0.0), orgd, arm_pivot)                       # counterweight
 	arm_pivot.add_child(shoulder)
 	shoulder.position = SHOULDER
-	_arm_cyl(0.27, 0.56, Vector3.ZERO, orgd, shoulder)                                              # A2 joint
-	_box(Vector3(L1, 0.3, 0.34), Vector3(L1 / 2.0, 0.0, 0.0), org, shoulder)
+	_sphere(0.2, Vector3.ZERO, orgd, shoulder)                                                      # A2 joint
+	_rod(L1, 0.15, Vector3(L1 / 2.0, 0.0, 0.0), org, shoulder, Vector3(0, 90, 0))                  # upper arm, joint to joint
 	shoulder.add_child(elbow)
 	elbow.position = Vector3(L1, 0.0, 0.0)
-	_arm_cyl(0.22, 0.5, Vector3.ZERO, orgd, elbow)                                                  # A3 joint
-	_box(Vector3(L2 - 0.5, 0.25, 0.28), Vector3(0.25 + (L2 - 0.5) / 2.0, 0.0, 0.0), org, elbow)
-	elbow.add_child(a4_part)                                                                       # A4: roll in the forearm end
-	a4_part.position = Vector3(L2 - 0.35, 0.0, 0.0)
-	_box(Vector3(0.3, 0.3, 0.3), Vector3.ZERO, blk, a4_part)
+	_sphere(0.18, Vector3.ZERO, orgd, elbow)                                                        # A3 joint
+	_rod(L2, 0.12, Vector3(L2 / 2.0, 0.0, 0.0), org, elbow, Vector3(0, 90, 0))                      # forearm
+	elbow.add_child(a4_part)                                                                       # A4: roll joint (collar) on the forearm
+	a4_part.position = Vector3(L2 - 0.5, 0.0, 0.0)
+	_rod(0.28, 0.16, Vector3.ZERO, blk, a4_part, Vector3(0, 90, 0))
 	elbow.add_child(wrist)
 	wrist.position = Vector3(L2, 0.0, 0.0)
-	_arm_cyl(0.16, 0.38, Vector3.ZERO, orgd, wrist)                                                # A5 joint
-	wrist.add_child(a6_part)                                                                       # A6 flange (tool axis = wrist +x)
-	a6_part.position = Vector3(LW - 0.25, 0.0, 0.0)
-	_box(Vector3(LW - 0.25, 0.16, 0.16), Vector3(-(LW - 0.25) / 2.0, 0.0, 0.0), steel, a6_part)
-	_box(Vector3(0.08, 0.3, 0.3), Vector3(0.04, 0.0, 0.0), blk, a6_part)
+	_sphere(0.15, Vector3.ZERO, orgd, wrist)                                                        # A5 joint
+	_rod(0.28, 0.06, Vector3(0.14, 0.0, 0.0), steel, wrist, Vector3(0, 90, 0))                      # tool tube from the wrist to the gripper rod
+	wrist.add_child(a6_part)                                                                       # A6: flange roll joint (disc on the tube)
+	a6_part.position = Vector3(0.2, 0.0, 0.0)
+	_rod(0.06, 0.11, Vector3.ZERO, blk, a6_part, Vector3(0, 90, 0))
 	# tool at the grip point (item centre), pointing down: gripper or paint gun (tool change while processing)
 	arm_pivot.add_child(grip_node)
 	grip_node.add_child(gripper_vis)
@@ -660,7 +678,7 @@ func _build_cell() -> void:
 	carried_item = _make_item()
 	remove_child(carried_item)
 	grip_node.add_child(carried_item)
-	carried_item.position = Vector3(0, -ITEM_H / 2.0, 0)
+	carried_item.position = Vector3(0, -0.28, 0)                   # item centre 0.04 below the grip point: jaws hold its top edge
 	store_item = _make_item()
 	store_item.position = Vector3(STORE_X, BELT_TOP, 0.0)
 	# paint spray (cone from the nozzle to the item)
@@ -678,16 +696,16 @@ func _build_cell() -> void:
 	# holder: two clamp jaws across the belt at the work position (no support frame)
 	for k in [clamp_a, clamp_b]:
 		var cm := BoxMesh.new()
-		cm.size = Vector3(0.7, 0.3, 0.1)
+		cm.size = Vector3(0.7, 0.075, 0.1)
 		(k as MeshInstance3D).mesh = cm
 		(k as MeshInstance3D).material_override = steel
-		(k as MeshInstance3D).position = Vector3(0, BELT_TOP + 0.25, CONV_Z)
+		(k as MeshInstance3D).position = Vector3(0, BELT_TOP + 0.12, CONV_Z)
 		add_child(k)
 	_label3d("Holder  (R_YH02 / R_YL02)", Vector3(0.0, BELT_TOP + 1.0, CONV_Z - 1.0), 26)
 	# holder LEDs on the top of the clamp jaw: commands (R_YH02 / R_YL02), feedbacks (R_XGH02 / R_XGL02)
 	for li in 4:
 		var kk: String = ["c_hh", "c_hl", "hh", "hl"][li]
-		_led_at(kk, clamp_a, Vector3(-0.27 + 0.18 * float(li), 0.15 + 0.045, 0.0), 0.045)
+		_led_at(kk, clamp_a, Vector3(-0.27 + 0.18 * float(li), 0.0375 + 0.045, 0.0), 0.045)
 	# item pool for the transport (slots 1..10)
 	for i in 10:
 		var it := _make_item()
@@ -858,6 +876,44 @@ func _paint_pose(f: float) -> Vector3:
 	return Vector3(float(l[1]), float(l[2]), float(l[3]))
 
 
+func _clear_bin() -> void:
+	for n in bin_items:
+		if n != null:
+			(n as Node3D).queue_free()
+	bin_items = [null, null, null, null]
+	falls.clear()
+
+
+func _spawn_fall() -> void:
+	var idx := fall_count % 4
+	fall_count += 1
+	if bin_items[idx] != null:
+		(bin_items[idx] as Node3D).queue_free()
+		for f in falls:
+			if f["n"] == bin_items[idx]:
+				falls.erase(f)
+				break
+	var nd := _make_item()
+	((nd.get_meta("mat")) as StandardMaterial3D).albedo_color = ITEM_BLUE
+	bin_items[idx] = nd
+	var sl: Vector2 = BIN_SLOTS[idx]
+	falls.append({"n": nd, "t": 0.0, "to": Vector3(sl.x, 0.27, CONV_Z + sl.y)})
+
+
+func _update_falls(delta: float) -> void:
+	for f in falls.duplicate():
+		f["t"] = float(f["t"]) + delta
+		var u := clampf(float(f["t"]) / 0.55, 0.0, 1.0)
+		var to: Vector3 = f["to"]
+		var a := -PI * u                                           # rolls over the edge, half a turn: lands upright again
+		var c := Vector3(lerpf(BELT_X0 + BELT_LEN, to.x, u), lerpf(BELT_TOP + ITEM_H / 2.0, to.y, u * u), lerpf(CONV_Z, to.z, u))
+		var nd: Node3D = f["n"]
+		nd.rotation.z = a
+		nd.position = c - Vector3(0.0, ITEM_H / 2.0, 0.0).rotated(Vector3(0, 0, 1), a)
+		if u >= 1.0:
+			falls.erase(f)
+
+
 ## Two-link inverse kinematics in the arm plane (elbow up).  (wx, wy) = wrist centre relative to the shoulder axis.
 ## The wrist joint A5 keeps the tool pointing straight down.
 func _arm_ik(wx: float, wy: float) -> void:
@@ -985,6 +1041,15 @@ func _process(delta: float) -> void:
 			if float(it[1]) < 40.0:                                    # still at the work position: grey until it is painted
 				col = ITEM_GREY.lerp(ITEM_BLUE, paint_p)
 			((nd.get_meta("mat")) as StandardMaterial3D).albedo_color = col
+	# delivered items roll off the belt end into the green bin
+	var dl := int(msg.get("delivered", 0))
+	if last_delivered < 0 or dl < last_delivered:
+		_clear_bin()
+	elif dl > last_delivered:
+		for n in mini(dl - last_delivered, 4):
+			_spawn_fall()
+	last_delivered = dl
+	_update_falls(delta)
 	# actuator LEDs: commands (PLC -> robot) and feedbacks (robot -> PLC) at the gripper, holder and conveyor motor
 	_set_led("c_gh", bool(cmdd.get("YH01", false)), LED_HIGH)
 	_set_led("c_gl", bool(cmdd.get("YL01", false)), LED_LOW)
