@@ -15,8 +15,8 @@ Differences to the CODESYS block (its library blocks fbSRamp / fbEucTwoStatesAni
   dead band) equals the configured rotation / extension time; the block's quadratic command shaping is not needed with it;
 * gripper, holder and motor use the same two-state model as the valve / transport simulations;
 * BH01 (gripper closed at the pickup position) is a pulse stretched to ``pulse_hold_s`` (a PLC reading over OPC UA would otherwise miss a 10 ms pulse);
-  BH02 is a LEVEL: on when the robot has gripped the item and rotated away from the store by ``store_clear_deg``, held until the next pickup
-  starts (plus a stretched pulse at a reset).
+  BH02 is a pulse too: it starts when the robot has gripped the item and rotated away from the store by ``store_clear_deg`` and is held
+  ``pulse_hold_s`` (also a stretched pulse at a reset).
 """
 from __future__ import annotations
 
@@ -233,7 +233,7 @@ class RobotCell:
             if xr == ITEM_READY and eok and rok and self.first_free:
                 self._go(AT_PICKUP)
         elif s == AT_PICKUP:
-            self._bh02_latch = False                        # the next pickup starts: the store is not "cleared" any more
+            self._bh02_latch = False                        # the next pickup starts: arm the BH02 pulse again
             yr_out = OPEN_GRIPPER
             self.ext_cmd, self.rot_cmd = MAX_EXT, MIN_ROT
             eok, rok = self._ok(MAX_EXT, MIN_ROT)
@@ -260,6 +260,8 @@ class RobotCell:
         elif s == ROTATE_TO_WORKING:
             yr_out = OPEN_HOLDER
             if self.has_item and self.rot.y >= p.store_clear_deg:
+                if not self._bh02_latch:                    # once per cycle (until the next pickup starts)
+                    tb_bh02 = True
                 self._bh02_latch = True
                 yr_out = CLEARED_STORE
             self.ext_cmd = MIN_EXT
@@ -358,10 +360,10 @@ class RobotCell:
         # outputs; the one-cycle pulses are stretched
         if tb_bh01:
             self._bh01_left = p.pulse_hold_s
-        if reset_now:
+        if tb_bh02 or reset_now:
             self._bh02_left = p.pulse_hold_s
         self.bh01 = self._bh01_left > 0
-        self.bh02 = self._bh02_latch or self._bh02_left > 0
+        self.bh02 = self._bh02_left > 0
         self._bh01_left = max(0.0, self._bh01_left - dt)
         self._bh02_left = max(0.0, self._bh02_left - dt)
         self.xr = yr_out

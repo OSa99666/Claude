@@ -811,7 +811,7 @@ func _build_panel(layer: CanvasLayer) -> void:
 	_spin(box, "Rotation time [s]", 1.0, 60.0, 0.5, "rotation_time")
 	_spin(box, "Extend / retract time [s]", 1.0, 60.0, 0.5, "extend_time")
 	_spin(box, "Processing time [s]", 0.0, 600.0, 0.5, "processing_time")
-	_spin(box, "BH01 hold time [s]", 0.0, 5.0, 0.05, "pulse_hold_s")
+	_spin(box, "BH01 / BH02 hold time [s]", 0.0, 5.0, 0.05, "pulse_hold_s")
 	_spin(box, "BH02: rotation margin from store [deg]", 5.0, 80.0, 1.0, "store_clear_deg")
 	_button(box, "Reset simulation", func() -> void:
 		reset_seq += 1

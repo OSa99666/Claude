@@ -109,22 +109,20 @@ def test_first_position_must_be_free_before_the_next_pickup():
     assert c.state != READY or c.cycles >= 1
 
 
-def test_bh01_is_a_stretched_pulse_and_bh02_is_a_level_after_rotating_away_from_the_store():
+def test_bh01_and_bh02_are_stretched_pulses_bh02_after_rotating_away_from_the_store():
     c, p = RobotCell(), CellPlc()
     out = c.step(DT, {})
-    bh01, rows = [], []
+    b1, b2, rows = [], [], []
     for k in range(int(40 / DT)):
         out = c.step(DT, p.step(DT, out))
         t = k * DT
         if out["BH01"]:
-            bh01.append(t)
-        rows.append((t, c.state, c.rot.y, c.has_item, out["BH02"]))
-    assert bh01 and (bh01[0] > 0.0) and (bh01[-1] - bh01[0]) >= 0.29          # BH01: one stretched pulse after the gripper closed
-    rose = [r for r in rows if r[4]]
-    first_high = next(r for r in rows if r[4] and r[0] > 1.0)                  # the first BH02 after the reset pulse
-    assert first_high[1] == ROTATE_TO_WORKING and first_high[3] and first_high[2] >= 30.0 - 0.5     # item gripped, rotated away with the margin
-    assert all(r[4] for r in rows if r[0] > first_high[0] and r[1] in (ROTATE_TO_WORKING, AT_WORKING_EXTEND, WORK_HOLDER_OPEN, WORK_HOLDER_CLOSE, MOVE_TO_PROCESSING, PROCESSING))
-    assert not any(r[4] for r in rows if r[1] == AT_PICKUP and r[0] > 1.0)                    # low again when the next pickup starts
+            b1.append(t)
+        if out["BH02"] and t > 1.0:
+            b2.append((t, c.state, c.rot.y, c.has_item))
+    assert b1 and (b1[-1] - b1[0]) >= 0.29 and (b1[-1] - b1[0]) < 0.4          # BH01: one pulse after the gripper closed
+    assert b2 and b2[0][1] == ROTATE_TO_WORKING and b2[0][3] and b2[0][2] >= 30.0 - 0.5     # BH02: item gripped, rotated away with the margin
+    assert b2[-1][0] - b2[0][0] < 0.4                                          # ... and a pulse again: it drops after the hold time
 
 
 def test_control_fault_halts_the_robot_and_resumes_where_it_was():
