@@ -1,0 +1,6 @@
+>> starting valve simulator (log: logs/sim.log)
+>> waiting for OPC UA server on port 4840  up
+>> real PLC mode: connect your PLC to opc.tcp://192.0.2.2:4840
+>> running headless; press Ctrl+C to stop.  Status: tail -f logs/sim.log
+
+>> stopping
