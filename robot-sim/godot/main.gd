@@ -24,6 +24,7 @@ const R0 := 1.35                    # tip distance with the arm retracted (exten
 const R_MAX := 3.35                 # tip distance fully extended (100 %)
 const GRIP_SLOT := Vector2(36.0, 3.6)   # tool rack: turret angle (deg) and radius of the parked gripper
 const GUN_SLOT := Vector2(50.0, 3.6)    # ... and of the paint gun
+const JAW_Y := 0.19                    # jaw centre height above the grip point (jaws reach up into the gripper rod)
 const RACK_Y := 0.84                    # grip point height of a parked tool
 const SHOULDER := Vector3(0.25, 0.45, 0.0)   # A2 axis, relative to the turret (arm_pivot)
 const L1 := 2.0                     # upper arm
@@ -524,7 +525,7 @@ func _gripper_model(parent: Node3D, mat: Material) -> Array:
 	_rod(1.2, 0.07, Vector3(0.0, 0.27, 0.0), mat, parent, Vector3.ZERO)                          # horizontal rod (axis Z)
 	var jaws: Array = []
 	for sgn in [1.0, -1.0]:                                                                       # short jaws, sliding inside the rod
-		jaws.append(_box(Vector3(0.1, 0.185, 0.08), Vector3(0.0, 0.2075, float(sgn) * 0.5), mat, parent))   # visible part 0.085, the rest inside the rod
+		jaws.append(_box(Vector3(0.1, 0.22, 0.08), Vector3(0.0, JAW_Y, float(sgn) * 0.5), mat, parent))   # visible part 0.12 below the rod, the rest inside it
 	return jaws
 
 
@@ -647,7 +648,7 @@ func _build_cell() -> void:
 	var org := _mat(ORANGE, 1.0, 0.1)
 	var orgd := _mat(ORANGE_DARK, 1.0, 0.2)
 	var blk := _mat(Color(0.18, 0.18, 0.2), 1.0, 0.3)
-	_rod(0.8, 0.4, Vector3(0.0, 0.2, 0.0), org, arm_pivot, Vector3(90, 0, 0))                    # turret (rounded cylinder)
+	_sq_rod(Vector3(0.8, 0.8, 0.8), Vector3(0.0, 0.2, 0.0), org, arm_pivot)                          # turret: cube with rounded edges
 	_box(Vector3(0.5, 0.5, 0.6), Vector3(-0.45, 0.2, 0.0), orgd, arm_pivot)                       # counterweight
 	arm_pivot.add_child(shoulder)
 	shoulder.position = SHOULDER
@@ -1027,8 +1028,8 @@ func _process(delta: float) -> void:
 	tool_gun.visible = gun_on
 	rack_gun.visible = not gun_on
 	var hg := 0.5 - 0.19 * gpos
-	jaw_a.position = Vector3(0.0, 0.0, hg)
-	jaw_b.position = Vector3(0.0, 0.0, -hg)
+	jaw_a.position = Vector3(0.0, JAW_Y, hg)
+	jaw_b.position = Vector3(0.0, JAW_Y, -hg)
 	carried_item.visible = has_item
 	((carried_item.get_meta("mat")) as StandardMaterial3D).albedo_color = ITEM_GREY
 	var item_ready := (int(cmdd.get("YR", 0)) == 1 or state in [1, 2, 3]) and not has_item
