@@ -1,0 +1,21 @@
+# Project context: robot cell (seventh simulation)
+
+Same pattern as the other simulations (transport-sim for the two-state model, level/jacket-sim for the hub client); joins the common OPC UA hub
+(`../plc-hub`, port 4840, ns=2).  Hub folder `Simulations/Robot`; UDP 9882/9883; standalone endpoint 4846.
+
+- Source: user's library XML `RobotSimulator.xml` (`fbRobotSimulator` FSM, `tRobotSimulatorPef`, `tRobotSimulatorItem`) plus the 2D mimic picture and
+  the IO list.  `fbSRamp`, `fbEucTwoStates`, `fbEucTwoStatesAni` were NOT included (inferred, see README).
+- User statements: the robot is NOT controlled by the PLC (they exchange commands/states via XR/YR); robot movement can be freely simulated but it must
+  take the item at the pickup position and put the processed item on the transport after processing; the PLC controls the gripper and a holder
+  (item fixture at the position where the robot processes).
+- IO: 16 tags (7 PLC->sim, 9 sim->PLC) as in the README; Y = PLC output, X = PLC input; the block's XR/YR/XG/YG are crossed (R_YR = block XR).
+  `R_BH01`/`R_BH02` were listed under %Q by the user but are block outputs -> implemented sim->PLC (assumption to confirm); R_BH02 = "cleared store"
+  (the user's comment said "Robot Ready").  Addresses overlap in the supplied list (proposal in README).
+- Model `robotsim/model.py`: FSM states/thresholds ported exactly; ramps = critically damped smoothing with in-position time = configured time;
+  one-cycle pulses stretched (`pulse_hold_s`); transport queue + animation gated by holder-low and motor-high; first-position gating for the next pickup.
+  `robotsim/plc.py` `CellPlc` = PLC side (gripper/holder Low = open, High = closed; motor always on; holder opened on 'done'), used by the mock PLC and tests.
+- Geometry (Godot): arm tip distance R = 1.35 + ext% * 2.0 m; store at x = -3.75 (item centre = tip + 0.4), holder / first transport slot at (0, 3.75),
+  1 transport tick = 1 cm.  Layout follows the mimic (store left, robot top right, conveyor at the bottom).
+- Godot (`godot/main.gd`): 3D cell with rotating telescopic arm, gripper jaws, holder clamp, conveyor with items (rounded flower-top blocks), green bin,
+  arc path, status lamps, processing beam, panel with the PEF parameters/forces.  WRITTEN WITHOUT RUNNING GODOT - the user checks it.
+- Tests: `python -m pytest -q` in `robot-sim` (11 pass).  Never put passwords/tokens in the repo.

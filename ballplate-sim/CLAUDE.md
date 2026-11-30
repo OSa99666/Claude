@@ -7,7 +7,7 @@ Standalone simulations in the same repo, each with its own launcher, ports and C
 (bistable valve, OPC UA 4841) and `../transport-sim` (conveyor sorting, OPC UA 4842).  The table uses 4840.
 Visual style across simulations: dimmed colours (item/lamp colours = the ARGB words 0x000065 blue, 0x006500 green,
 0x650000 red, 0x656500 yellow, 0xD0D0D0 grey; metal (0.6,0.63,0.68); off = metal).
-Further sims, `../level-sim` (SISO level process), `../intersection-sim` (traffic intersection) and `../jacket-sim` (jacketed tank, MIMO plant for the PLC's MPC), follow the same pattern; all share the hub.
+Further sims, `../level-sim` (SISO level process), `../intersection-sim` (traffic intersection) and `../jacket-sim` (jacketed tank, MIMO plant for the PLC's MPC) and `../robot-sim` (robot cell exchanging commands/states with the PLC), follow the same pattern; all share the hub.
 They copy `subscription_tweaks.py` (and the valve/two-state model) instead of sharing code; keep copies in sync.
 Decided with the user: the PLC control is external (no ST compiling here), "poke" is covered by the forced
 velocity/position setpoints, tuning plots are done in CODESYS, OPC UA security is on hold (lab access via VPN).

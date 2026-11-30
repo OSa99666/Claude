@@ -154,6 +154,30 @@ MANIFEST = {
             "M_XG02": ("Int16", "Process value: level (0-32767 = 0.1-0.9 m)"),
         },
     },
+    "robot": {
+        "folder": "Robot",
+        "title": "Robot cell: the robot exchanges commands/states with the PLC (R_YR / R_XR), the PLC controls gripper, holder and transport motor",
+        "plc_to_sim": {
+            "R_YH11": ("Boolean", "Transport to High (motor start)"),
+            "R_YH01": ("Boolean", "Gripper switch to High"),
+            "R_YL01": ("Boolean", "Gripper switch to Low"),
+            "R_YH02": ("Boolean", "Holder switch to High"),
+            "R_YL02": ("Boolean", "Holder switch to Low"),
+            "R_YR": ("Int16", "PLC to robot interface - commands/states"),
+            "R_YG": ("Int16", "PLC to robot interface - FSM state"),
+        },
+        "sim_to_plc": {
+            "R_XGH11": ("Boolean", "Transport High state (motor running)"),
+            "R_XGH01": ("Boolean", "Gripper High state"),
+            "R_XGL01": ("Boolean", "Gripper Low state"),
+            "R_XGH02": ("Boolean", "Holder High state"),
+            "R_XGL02": ("Boolean", "Holder Low state"),
+            "R_BH01": ("Boolean", "Robot has gripped the item"),
+            "R_BH02": ("Boolean", "Robot has cleared the item store"),
+            "R_XR": ("Int16", "Robot to PLC interface - commands/states"),
+            "R_XG": ("Int16", "Robot to PLC interface - FSM state"),
+        },
+    },
 }
 
 
