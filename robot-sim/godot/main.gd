@@ -779,6 +779,18 @@ func _check(parent: Control, text: String, key: String) -> void:
 
 
 # ---------------------------------------------------------------------- panel
+## One tab of the panel: a scroll container (the tab title is its name) with a vertical box for the controls
+func _tab(tabs: TabContainer, title: String) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = title
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tabs.add_child(scroll)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(box)
+	return box
+
+
 func _build_panel(layer: CanvasLayer) -> void:
 	panel.anchor_left = 1.0
 	panel.anchor_right = 1.0
@@ -791,13 +803,10 @@ func _build_panel(layer: CanvasLayer) -> void:
 	panel.visible = false
 	_style_panel()
 	layer.add_child(panel)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(scroll)
-	var box := VBoxContainer.new()
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(box)
-
+	var tabs := TabContainer.new()
+	tabs.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	panel.add_child(tabs)
+	var box := _tab(tabs, "Robot")
 	_heading(box, "Robot")
 	_spin(box, "Rotation time [s]", 1.0, 60.0, 0.5, "rotation_time")
 	_spin(box, "Extend / retract time [s]", 1.0, 60.0, 0.5, "extend_time")
@@ -806,6 +815,7 @@ func _build_panel(layer: CanvasLayer) -> void:
 	_button(box, "Reset simulation", func() -> void:
 		reset_seq += 1
 		_send_ui())
+	box = _tab(tabs, "Gripper")
 	_heading(box, "Gripper (R_YH01 / R_YL01)")
 	_spin(box, "Action delay low [s]", 0.0, 30.0, 0.05, "gripper_ad_low")
 	_spin(box, "Transit delay high [s]", 0.05, 60.0, 0.05, "gripper_t_high")
@@ -815,6 +825,7 @@ func _build_panel(layer: CanvasLayer) -> void:
 	_check(box, "Safeguard Low (FSL01)", "fsl01")
 	_check(box, "Force feedbacks true (FH01)", "fh01")
 	_check(box, "Force feedbacks false (FL01)", "fl01")
+	box = _tab(tabs, "Holder")
 	_heading(box, "Holder (R_YH02 / R_YL02)")
 	_spin(box, "Action delay low [s]", 0.0, 30.0, 0.05, "holder_ad_low")
 	_spin(box, "Transit delay high [s]", 0.05, 60.0, 0.05, "holder_t_high")
@@ -824,6 +835,7 @@ func _build_panel(layer: CanvasLayer) -> void:
 	_check(box, "Safeguard Low (FSL02)", "fsl02")
 	_check(box, "Force feedbacks true (FH02)", "fh02")
 	_check(box, "Force feedbacks false (FL02)", "fl02")
+	box = _tab(tabs, "Transport")
 	_heading(box, "Transport (R_YH11 / R_XGH11)")
 	_spin(box, "Motor start delay [s]", 0.0, 10.0, 0.05, "motor_start_delay")
 	_spin(box, "Motor stop delay [s]", 0.0, 10.0, 0.05, "motor_stop_delay")

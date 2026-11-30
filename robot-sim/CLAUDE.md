@@ -31,3 +31,4 @@ Same pattern as the other simulations (transport-sim for the two-state model, le
 - Godot (seventh round): the holder is built like the gripper (`_gripper_model`: round rod + two jaws sliding in it) but lying on its side: rod across the belt at x = 0.49 (just beyond the downstream end of the item at the work position), jaws pointing horizontally (-X) at the item and closing along Z; LEDs on the rod.  Not run in Godot - user checks.
 - Holder (eighth round): flipped to the UPSTREAM side of the item (rod at x = -0.67, jaws point +X, holder_vis rotation +90 deg), holder jaws 2.5 x longer (`_gripper_model(..., jaw_scale)`: 0.1 inside the rod + 0.30 visible).  Not run in Godot - user checks.
 - Holder moved closer: rod at x = -0.4 (just clear of the item, rod radius 0.07); the long jaws now run alongside the item sides (tips at x = -0.03).
+- Godot: the panel is tabbed (Robot / Gripper / Holder / Transport, `_tab` helper as in jacket-sim).  Not run in Godot - user checks.
