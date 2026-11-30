@@ -22,3 +22,4 @@ hub's CLAUDE.md.  OPC UA folder `JacketTank` (standalone), hub folder `Simulatio
 - Window title is re-applied every 0.5 s by a Timer (Godot overwrote the one-time title with its own " (DEBUG)" title).  Not run in Godot - user checks.
 - CONFIRMED by the user: the window title reads correctly with the re-applied title (PLC Controlled).
 - Scene can be hosted by the one-window viewer `../godot-all` (copied by its tools/sync.py): `_set_window_title` returns if the node has meta "embedded"; `port` / `cmd_port` are set by the viewer before `_ready`.
+- Godot (user request): the level-disturbance outlet is now the CONSUMPTION pipe: smaller (SMALL_PIPE 0.6), butterfly only (no actuator housing, no lever), flow shown whenever the level > 0.01 m (15 % base + d2 drain), labelled "consumption (level disturbance d2)".  Not run in Godot - user checks.

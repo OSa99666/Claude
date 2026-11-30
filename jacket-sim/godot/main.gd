@@ -25,6 +25,7 @@ const JACKET_R := 1.1
 const JACKET_H := 1.5
 const IN_Y := 3.25
 const OUT_Y := 0.85
+const SMALL_PIPE := 0.6               # size of the consumption pipe relative to the inlet pipe
 const IN_END_X := -0.45
 const PIPE_X0 := -3.6
 const PIPE_X1 := 3.6
@@ -191,12 +192,12 @@ func _label3d(text: String, pos: Vector3, size := 36) -> Label3D:
 
 
 
-func _make_stream(y: float, x0: float, x1: float, n: int) -> void:
+func _make_stream(y: float, x0: float, x1: float, n: int, k := 1.0) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	var sm := SphereMesh.new()
-	sm.radius = 0.03
-	sm.height = 0.06
+	sm.radius = 0.03 * k
+	sm.height = 0.06 * k
 	sm.radial_segments = 8
 	sm.rings = 4
 	mm.mesh = sm
@@ -208,7 +209,7 @@ func _make_stream(y: float, x0: float, x1: float, n: int) -> void:
 	var zs := PackedFloat32Array()
 	for i in n:
 		xs.append(x0 + (x1 - x0) * float(i) / n)
-		var r := 0.09 * sqrt(rng.randf())
+		var r := 0.09 * k * sqrt(rng.randf())
 		var a := rng.randf() * TAU
 		ys.append(y + r * sin(a))
 		zs.append(r * cos(a))
@@ -221,14 +222,18 @@ func _make_stream(y: float, x0: float, x1: float, n: int) -> void:
 
 
 
-func _valve(x: float, y: float, disc: Node3D, lever: Node3D, steel: Material) -> void:
-	# butterfly valve in a pipe along X; disc across the pipe = closed, along the pipe = open
-	_cyl(0.05, 0.6, Vector3(x, y + 0.35, 0), steel)
-	_cyl(0.14, 0.25, Vector3(x, y + 0.7, 0), _mat(Color(0.25, 0.3, 0.4), 1.0, 0.3))
+func _valve(x: float, y: float, disc: Node3D, lever: Node3D, steel: Material, k := 1.0, actuator := true) -> void:
+	# butterfly valve in a pipe along X; disc across the pipe = closed, along the pipe = open.  k scales a smaller pipe;
+	# actuator = false: only the butterfly (stem + disc + flanges), no actuator housing and no lever
+	if actuator:
+		_cyl(0.05, 0.6, Vector3(x, y + 0.35, 0), steel)
+		_cyl(0.14, 0.25, Vector3(x, y + 0.7, 0), _mat(Color(0.25, 0.3, 0.4), 1.0, 0.3))
+	else:
+		_cyl(0.03, 0.3 * k + 0.1, Vector3(x, y + 0.15 * k + 0.05, 0), steel)
 	disc.position = Vector3(x, y, 0)
 	var dm := CylinderMesh.new()
-	dm.top_radius = 0.11
-	dm.bottom_radius = 0.11
+	dm.top_radius = 0.11 * k
+	dm.bottom_radius = 0.11 * k
 	dm.height = 0.025
 	var dmi := MeshInstance3D.new()
 	dmi.mesh = dm
@@ -236,26 +241,27 @@ func _valve(x: float, y: float, disc: Node3D, lever: Node3D, steel: Material) ->
 	dmi.rotation_degrees = Vector3(0, 0, 90)
 	disc.add_child(dmi)
 	add_child(disc)
-	lever.position = Vector3(x, y + 0.84, 0)
-	add_child(lever)
-	var bar := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.06, 0.04, 0.5)
-	bar.mesh = bm
-	bar.material_override = _mat(LEVER)
-	lever.add_child(bar)
-	for fx in [-0.28, 0.28]:
-		_cyl(0.17, 0.05, Vector3(x + float(fx), y, 0), steel, Vector3(0, 0, 90))    # flanges
+	if actuator:
+		lever.position = Vector3(x, y + 0.84, 0)
+		add_child(lever)
+		var bar := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.06, 0.04, 0.5)
+		bar.mesh = bm
+		bar.material_override = _mat(LEVER)
+		lever.add_child(bar)
+	for fx in [-0.28 * k, 0.28 * k]:
+		_cyl(0.17 * k, 0.05, Vector3(x + float(fx), y, 0), steel, Vector3(0, 0, 90))    # flanges
 
 
 ## Dark blue water fills the window upstream of the disc (x < xv); the flow particles show through the window.
-func _pipe_with_window(x0: float, x1: float, xv: float, y: float, steel: Material, glass: Material) -> MeshInstance3D:
-	var wa := xv - 0.28
-	var wb := xv + 0.28
-	_cyl(0.12, wa - x0, Vector3((x0 + wa) / 2.0, y, 0), steel, Vector3(0, 0, 90))
-	_cyl(0.12, x1 - wb, Vector3((wb + x1) / 2.0, y, 0), steel, Vector3(0, 0, 90))
-	_cyl(0.12, wb - wa, Vector3(xv, y, 0), glass, Vector3(0, 0, 90))
-	return _cyl(0.1, xv - 0.02 - wa, Vector3((wa + xv - 0.02) / 2.0, y, 0), _mat(WATER), Vector3(0, 0, 90))
+func _pipe_with_window(x0: float, x1: float, xv: float, y: float, steel: Material, glass: Material, k := 1.0) -> MeshInstance3D:
+	var wa := xv - 0.28 * k
+	var wb := xv + 0.28 * k
+	_cyl(0.12 * k, wa - x0, Vector3((x0 + wa) / 2.0, y, 0), steel, Vector3(0, 0, 90))
+	_cyl(0.12 * k, x1 - wb, Vector3((wb + x1) / 2.0, y, 0), steel, Vector3(0, 0, 90))
+	_cyl(0.12 * k, wb - wa, Vector3(xv, y, 0), glass, Vector3(0, 0, 90))
+	return _cyl(0.1 * k, xv - 0.02 - wa, Vector3((wa + xv - 0.02) / 2.0, y, 0), _mat(WATER), Vector3(0, 0, 90))
 
 
 func _torus(inner: float, outer: float, pos: Vector3, mat: Material) -> MeshInstance3D:
@@ -319,11 +325,11 @@ func _build_plant() -> void:
 	elbow.material_override = steel
 	elbow.position = Vector3(IN_END_X, IN_Y, 0)
 	add_child(elbow)
-	_pipe_with_window(TANK_R, PIPE_X1, 2.4, OUT_Y, steel, pipe_glass)
+	_pipe_with_window(TANK_R, PIPE_X1, 2.4, OUT_Y, steel, pipe_glass, SMALL_PIPE)       # consumption pipe: smaller
 	_valve(-2.2, IN_Y, in_disc, in_lever, steel)
-	_valve(2.4, OUT_Y, out_disc, out_lever, steel)
+	_valve(2.4, OUT_Y, out_disc, out_lever, steel, SMALL_PIPE, false)        # butterfly only, no actuator
 	_label3d("M_YR02  inflow", Vector3(-2.2, IN_Y + 1.1, 0.0))
-	_label3d("outlet  (level disturbance d2)", Vector3(2.4, OUT_Y + 1.1, 0.0))
+	_label3d("consumption  (level disturbance d2)", Vector3(2.4, OUT_Y + 0.6, 0.0))
 	var fm := CylinderMesh.new()
 	fm.top_radius = 0.04
 	fm.bottom_radius = 0.04
@@ -333,7 +339,7 @@ func _build_plant() -> void:
 	fall.material_override = _mat(PARTICLE)
 	add_child(fall)
 	_make_stream(IN_Y, PIPE_X0, IN_END_X, 60)
-	_make_stream(OUT_Y, TANK_R, PIPE_X1, 60)
+	_make_stream(OUT_Y, TANK_R, PIPE_X1, 60, SMALL_PIPE)
 	temp_label = _label3d("", Vector3(0, BASE_Y + TANK_H + 0.9, 0), 64)
 	heater_label = _label3d("", Vector3(0, BASE_Y - 0.25, 1.9), 40)
 
@@ -600,10 +606,9 @@ func _process(delta: float) -> void:
 	in_lever.rotation_degrees = in_disc.rotation_degrees
 	var drain := clampf(float(d[1]) / 0.5, 0.0, 1.0)
 	out_disc.rotation_degrees = Vector3(0, 90.0 * drain, 0)
-	out_lever.rotation_degrees = out_disc.rotation_degrees
 	# flow
 	_move_stream(streams[0], inflow * 100.0, delta)
-	_move_stream(streams[1], drain * 100.0 if level > 0.01 else 0.0, delta)
+	_move_stream(streams[1], (15.0 + 85.0 * drain) if level > 0.01 else 0.0, delta)       # consumption flows as long as the tank is not empty
 	var surface := BASE_Y + lh
 	var top := IN_Y - 0.45
 	fall.visible = inflow > 0.01
