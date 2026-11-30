@@ -91,6 +91,8 @@ var plc_mode := "plc"                  # --mode mock|plc from run.sh: who contro
 ## Window title: the project name and who controls the simulation.  DisplayServer is used directly so that Godot does
 ## not append its own " (DEBUG)" suffix.
 func _set_window_title() -> void:
+	if has_meta("embedded"):                        # hosted in the one-window viewer (godot-all): it sets the title
+		return
 	var base := str(ProjectSettings.get_setting("application/config/name", "Simulation"))
 	DisplayServer.window_set_title("%s  (%s)" % [base, "Mock PLC" if plc_mode == "mock" else "PLC Controlled"])
 

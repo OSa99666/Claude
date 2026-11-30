@@ -21,3 +21,4 @@ Same pattern as the other sims (`../level-sim` is the closest: Bool/Int IO, mock
 - Window title is re-applied every 0.5 s by a Timer (Godot overwrote the one-time title with its own " (DEBUG)" title).  Not run in Godot - user checks.
 - CONFIRMED by the user: the window title reads correctly with the re-applied title (PLC Controlled).
 - Godot (user request): the control panel is tabbed (Traffic / Hardware + Scoreboard / Lamps / Detectors + Buttons), `_tab` helper as in jacket-sim.  Not run in Godot - user checks.
+- Scene can be hosted by the one-window viewer `../godot-all` (copied by its tools/sync.py): `_set_window_title` returns if the node has meta "embedded"; `port` / `cmd_port` are set by the viewer before `_ready`.
