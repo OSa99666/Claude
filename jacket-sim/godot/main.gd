@@ -422,6 +422,18 @@ func _push_history() -> void:
 
 
 # ---------------------------------------------------------------------- panel
+## One tab of the panel: a scroll container (the tab title is its name) with a vertical box for the controls
+func _tab(tabs: TabContainer, title: String) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = title
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tabs.add_child(scroll)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(box)
+	return box
+
+
 func _build_panel(layer: CanvasLayer) -> void:
 	panel.anchor_left = 1.0
 	panel.anchor_right = 1.0
@@ -433,12 +445,9 @@ func _build_panel(layer: CanvasLayer) -> void:
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	panel.visible = false
 	layer.add_child(panel)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(scroll)
-	var box := VBoxContainer.new()
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(box)
+	var tabs := TabContainer.new()
+	panel.add_child(tabs)
+	var box := _tab(tabs, "Plant / Manual")
 
 	_heading(box, "Plant")
 	_spin(box, "Sample time PTSDT [s]", 0.05, 60.0, 0.05, "sample_time_s")
@@ -455,6 +464,7 @@ func _build_panel(layer: CanvasLayer) -> void:
 	_check(box, "Manual override", "manual_on")
 	_spin(box, "Heater [%]", 0.0, 100.0, 0.5, "manual_heater")
 	_spin(box, "Inflow [0..1]", 0.0, 1.0, 0.005, "manual_inflow")
+	box = _tab(tabs, "Measurement / Faults")
 	_heading(box, "Measurement (test aids)")
 	_spin(box, "Temperature noise +- [degC]", 0.0, 20.0, 0.05, "noise_temp")
 	_spin(box, "Level noise +- [m]", 0.0, 0.5, 0.001, "noise_level")
@@ -467,6 +477,7 @@ func _build_panel(layer: CanvasLayer) -> void:
 	_spin(box, "Heater gain factor", 0.0, 5.0, 0.05, "b_scale_heater")
 	_spin(box, "Inflow gain factor", 0.0, 5.0, 0.05, "b_scale_inflow")
 	_spin(box, "Plant speed factor (decay rates)", 0.0, 3.0, 0.05, "a_scale")
+	box = _tab(tabs, "State / Scope")
 	_heading(box, "State")
 	_button(box, "Reset to the initial state (70 degC, 0.5 m)", func() -> void:
 		reset_seq += 1

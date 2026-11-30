@@ -13,6 +13,6 @@ hub's CLAUDE.md.  OPC UA folder `JacketTank` (standalone), hub folder `Simulatio
   Test aids: d1/d2, d2 pulse, manual override, noise/offset/freeze, dead time, heater limit, gain/speed mismatch, reset/set state, hold.
 - Mock PLC: two PI loops (`Controller`, tuned kp 1.5/ti 15 s heater, kp 2/ti 12 s inflow), `--temp-sp/--level-sp/--steps`; NOT an MPC.
 - Godot (`godot/main.gd`): 3D tank with jacket (shell colour = wall temp, coils glow with heater power, water colour = temperature), inlet/outlet
-  pipes + valves, level scale, scope (5 min, UI-only setpoint lines), scrolling panel; camera block as the others (CAM_DIST_MAX 40).
+  pipes + valves, level scale, scope (5 min, UI-only setpoint lines), panel with three tabs (Plant / Manual, Measurement / Faults, State / Scope); camera block as the others (CAM_DIST_MAX 40).
   WRITTEN WITHOUT RUNNING GODOT - the user checks it.
 - Tests: `python -m pytest -q` in `jacket-sim` (9 pass).  Never put passwords/tokens in the repo.
