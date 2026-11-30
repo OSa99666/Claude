@@ -101,6 +101,12 @@ func _ready() -> void:
 		elif args[i] == "--mode" and i + 1 < args.size():
 			plc_mode = args[i + 1]
 	_set_window_title()
+	call_deferred("_set_window_title")
+	var title_timer := Timer.new()                              # Godot re-applies its own title (with " (DEBUG)") at startup / on focus changes
+	title_timer.wait_time = 0.5
+	title_timer.autostart = true
+	title_timer.timeout.connect(_set_window_title)
+	add_child(title_timer)
 	var err := udp.bind(port)
 	if err != OK:
 		push_error("cannot bind UDP port %d (error %d)" % [port, err])
