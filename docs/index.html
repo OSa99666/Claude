@@ -1,0 +1,735 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PLC Demo Simulations - Documentation</title><style>
+:root{--bg:#fff;--fg:#1c2330;--muted:#5b6678;--line:#d9dee7;--panel:#f4f6fa;--accent:#0b63c5;--code:#eef1f6;--warn:#fff4e0;--warnline:#e0a030}
+@media (prefers-color-scheme:dark){:root{--bg:#14171c;--fg:#e2e6ee;--muted:#9aa5b8;--line:#2d3541;--panel:#1b2028;--accent:#6aa9ff;--code:#222934;--warn:#2d2616;--warnline:#a8791f}}
+*{box-sizing:border-box} a{color:var(--accent)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+nav{position:fixed;top:0;left:0;bottom:0;width:270px;overflow:auto;padding:20px 16px;background:var(--panel);border-right:1px solid var(--line);font-size:14px}
+nav h1{font-size:16px;margin:0 0 12px}
+nav a{display:block;color:var(--fg);text-decoration:none;padding:3px 8px;border-radius:5px}
+nav a:hover{background:var(--line)}
+nav a.sub{padding-left:22px;color:var(--muted)}
+main{margin-left:270px;padding:28px 40px 80px;max-width:1100px}
+h1.t{font-size:30px;margin:0 0 6px} h2{margin-top:56px;padding-top:12px;border-top:1px solid var(--line);font-size:24px}
+h3{margin-top:36px;font-size:19px} h4{margin:26px 0 6px;font-size:16px;color:var(--accent)} h5{margin:16px 0 4px;font-size:14px;color:var(--muted);text-transform:none}
+p,li{max-width:80ch} code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px}
+code{background:var(--code);padding:1px 5px;border-radius:4px} pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;border:1px solid var(--line)} pre code{background:none;padding:0}
+table{border-collapse:collapse;margin:8px 0 16px;width:100%;font-size:14.5px} th,td{border:1px solid var(--line);padding:5px 9px;text-align:left;vertical-align:top} th{background:var(--panel)}
+table.ctl td:nth-child(2){color:var(--muted);white-space:nowrap}
+details{margin:8px 0 14px;border:1px solid var(--line);border-radius:8px;padding:6px 12px;background:var(--panel)} summary{cursor:pointer;font-weight:600}
+.note{background:var(--warn);border-left:4px solid var(--warnline);padding:8px 14px;margin:14px 0;border-radius:0 8px 8px 0}
+.lead{color:var(--muted);font-size:17px}
+@media (max-width:860px){nav{position:static;width:auto;border-right:0;border-bottom:1px solid var(--line)}main{margin-left:0;padding:20px 16px 60px}table{display:block;overflow-x:auto}}
+</style></head><body>
+<nav><h1>PLC demo simulations</h1><a class="" href="#overview">Overview</a><a class="" href="#install">1  Installation</a><a class="sub" href="#inst-req">Requirements</a><a class="sub" href="#inst-python">Python</a><a class="sub" href="#inst-godot">Godot</a><a class="sub" href="#inst-get">Get the project</a><a class="sub" href="#inst-test">First test</a><a class="sub" href="#inst-net">Network / firewall</a><a class="" href="#run">2  Running the simulations</a><a class="sub" href="#run-modes">Mock PLC or real PLC</a><a class="sub" href="#run-all">All seven together</a><a class="sub" href="#run-one">One simulation</a><a class="sub" href="#run-manual">Manual start</a><a class="sub" href="#run-plc">Connecting the PLC</a><a class="sub" href="#run-view">The Godot view</a><a class="sub" href="#run-trouble">Troubleshooting</a><a class="" href="#adjust">3  Adjustment options</a><a class="sub" href="#adj-where">Where settings live</a><a class="sub" href="#adj-common">Common settings</a><a class="sub" href="#sim-ballplate">Ball on a tilting table</a><a class="sub" href="#sim-valve">Bistable valve</a><a class="sub" href="#sim-transport">Transport and sorting</a><a class="sub" href="#sim-level">Level process</a><a class="sub" href="#sim-intersection">Traffic intersection</a><a class="sub" href="#sim-jacket">Jacketed tank (MPC)</a><a class="sub" href="#sim-robot">Robot cell</a><a class="" href="#hubdiag">Appendix: hub diagnostics</a></nav>
+<main>
+<h1 class="t">PLC demo simulations</h1>
+<p class="lead">Seven standalone process simulations for PLC training with a real PLC (CODESYS on a Raspberry Pi): physics and logic in Python, a Godot 4 3D view, all of them served to the PLC by <b>one common OPC UA server</b>. This manual covers installation, running and adjusting them.</p>
+
+<h2 id="overview">Overview</h2>
+<pre><code>  PLC (CODESYS, ONE OPC UA client)
+        │  OPC UA, TCP 4840
+        ▼
+  plc-hub   ns=2, 112 tags, diagnostics in ns=3
+        ▲  OPC UA on localhost, one client per simulation
+        │
+  simulators   (7 Python processes: model + logic, 100 Hz)   ◄── mock PLC (optional)
+        │  UDP: state ▼          ▲ panel values and commands
+        ▼
+  Godot views  (3D picture + control panel, 7 windows or one window with tabs)</code></pre>
+<ul>
+<li><b>Simulator</b> (Python, <code>asyncua</code>): the model of the plant. One process per simulation, started by its <code>run.sh</code>.</li>
+<li><b>Hub</b> (<code>plc-hub</code>): the single OPC UA server on port <b>4840</b>, namespace <code>urn:plcdemo:simulation</code> (<b>ns=2</b>), all 112 tags. The first simulation that starts also starts the hub; it stops 30 s after the last simulation has stopped.</li>
+<li><b>Godot view</b>: 3D picture plus control panel (parameters, test aids, faults). It talks to its simulator over UDP, never to the PLC.</li>
+<li><b>Mock PLC</b>: a small Python controller that plays the PLC so every simulation can be tried without hardware.</li>
+</ul>
+<table><thead><tr><th>Simulation</th><th>What it is</th><th>OPC UA tags</th><th>UDP state / command</th></tr></thead><tbody><tr><td><a href='#sim-ballplate'><b>Ball on a tilting table</b></a><br><code>ballplate-sim</code></td><td>Rolling ball on a 2 m x 2 m tilting plate; the PLC controls the two tilt angles (cascade of position / velocity / acceleration feedbacks).</td><td>8</td><td>9870 / 9871</td></tr><tr><td><a href='#sim-valve'><b>Bistable valve</b></a><br><code>valve-sim</code></td><td>Double-solenoid valve with transit times and action delays, safeguards and forced feedbacks.</td><td>4</td><td>9872 / 9873</td></tr><tr><td><a href='#sim-transport'><b>Transport and sorting</b></a><br><code>transport-sim</code></td><td>Main conveyor with a detector and four ejectors onto four side conveyors with stores; item types 1-5.</td><td>46</td><td>9874 / 9875</td></tr><tr><td><a href='#sim-level'><b>Level process</b></a><br><code>level-sim</code></td><td>Open-top vessel: valve with dead time, 2nd-order block and accumulator (order 3), level switches LSL / LSH / LSHH.</td><td>5</td><td>9876 / 9877</td></tr><tr><td><a href='#sim-intersection'><b>Traffic intersection</b></a><br><code>intersection-sim</code></td><td>Two crossing roads with vehicles, pedestrians, push buttons, detectors, lamp feedback and collisions.</td><td>29</td><td>9878 / 9879</td></tr><tr><td><a href='#sim-jacket'><b>Jacketed tank (MPC)</b></a><br><code>jacket-sim</code></td><td>Heated tank with a jacket, level and temperature (MIMO state-space model, sample time 1 s).</td><td>4</td><td>9880 / 9881</td></tr><tr><td><a href='#sim-robot'><b>Robot cell</b></a><br><code>robot-sim</code></td><td>6-axis robot, store, work position with holder, conveyor with motor and a bin; the robot and the PLC exchange commands / states.</td><td>16</td><td>9882 / 9883</td></tr></tbody></table>
+
+<h2 id="install">1  Installation</h2>
+<h3 id="inst-req">Requirements</h3>
+<ul>
+<li>Linux PC (developed on Ubuntu / Fedora; the start scripts are <code>bash</code>) with a graphics driver that supports OpenGL (the Godot projects use the Compatibility renderer).</li>
+<li><b>Python 3.11 or newer</b> (the configuration files are read with <code>tomllib</code>), including <code>venv</code> and <code>pip</code>.</li>
+<li><b>Godot 4.2 or newer</b>, standard (not .NET) build. The scripts mention 4.3; any 4.2+ works.</li>
+<li>Network access from the PLC to the PC on <b>TCP 4840</b>.</li>
+<li>Disk space for the Python environments: asyncua and pytest only; seven simulations use seven small environments (or one shared, see below).</li>
+</ul>
+
+<h3 id="inst-python">Python</h3>
+<pre><code># Ubuntu / Debian
+sudo apt update
+sudo apt install python3 python3-venv python3-pip git
+
+# Fedora
+sudo dnf install python3 python3-pip git
+
+python3 --version            # must print 3.11 or newer</code></pre>
+<p>Each simulation has its own <code>requirements.txt</code> (<code>asyncua&gt;=1.1</code>, <code>pytest&gt;=8</code>). Its <code>run.sh</code> creates <code>.venv</code> in the simulation folder and installs the requirements on the first run, which needs internet access once. To prepare all seven environments in advance (recommended before the first <code>run-all.sh</code>, because pip is slow and the sims start two seconds apart):</p>
+<pre><code>for d in ballplate valve transport level intersection jacket robot; do
+    python3 -m venv $d-sim/.venv
+    $d-sim/.venv/bin/pip install -r $d-sim/requirements.txt
+done</code></pre>
+<p>Manual setup of one simulation (what <code>run.sh</code> does for you):</p>
+<pre><code>cd ballplate-sim
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+pytest                      # unit tests, including a real OPC UA round trip</code></pre>
+<div class="note">One shared environment instead of seven: create it once (<code>python3 -m venv ~/plcdemo-venv &amp;&amp; ~/plcdemo-venv/bin/pip install -r ballplate-sim/requirements.txt</code>) and start with <code>VENV=$HOME/plcdemo-venv ./run-all.sh</code>.</div>
+
+<h3 id="inst-godot">Godot</h3>
+<ol>
+<li>Download <b>Godot 4.x, Linux 64-bit, standard version</b> from <a href="https://godotengine.org/download/linux/">godotengine.org/download</a> (a zip with one executable, for example <code>Godot_v4.3-stable_linux.x86_64</code>).</li>
+<li>Put it where the start scripts look for it and make it executable:
+<pre><code>mkdir -p ~/godot
+unzip Godot_v4.3-stable_linux.x86_64.zip -d ~/godot
+chmod +x ~/godot/Godot_v4.3-stable_linux.x86_64
+~/godot/Godot_v4.3-stable_linux.x86_64 --version</code></pre></li>
+<li><code>run.sh</code> finds Godot in this order: <code>--godot &lt;path&gt;</code> or <code>GODOT=&lt;command&gt;</code>, then <code>godot</code> / <code>godot4</code> on the <code>PATH</code>, then <code>~/godot/Godot_v*_linux.x86_64</code>, <code>~/Godot*/Godot_v*</code>, <code>~/Downloads/Godot_v*</code>, then the Flatpak <code>org.godotengine.Godot</code>.</li>
+<li>Alternative with Flatpak: <code>flatpak install flathub org.godotengine.Godot</code> (the scripts add <code>--share=network</code> themselves so the UDP link works).</li>
+</ol>
+<p>The projects need no import step and no editor: the scripts run <code>godot --path &lt;sim&gt;/godot</code>. On a machine without a display (SSH) start the simulators with <code>--no-godot</code> and run Godot on another computer (see “Godot on another computer” below).</p>
+
+<h3 id="inst-get">Get the project</h3>
+<pre><code>git clone https://github.com/OSa99666/Claude.git
+cd Claude
+git checkout claude/optimistic-ramanujan-0bcprr     # development branch with all seven simulations
+chmod +x run-all.sh install_desktop_launcher.sh */run.sh */tools/*.sh   # only if the copy lost the execute bits</code></pre>
+<p>Folder layout:</p>
+<pre><code>plc-hub/          common OPC UA server (hub) and tag manifest
+ballplate-sim/ valve-sim/ transport-sim/ level-sim/ intersection-sim/ jacket-sim/ robot-sim/
+   config/*.toml  start-up defaults          godot/  3D view + panel (main.gd, main.tscn)
+   run.sh         start script               *sim/   simulator package, model and mock PLC
+   tools/install_desktop_launcher.sh         tests/  pytest
+godot-all/        optional one-window viewer (a tab per simulation)
+run-all.sh        start all seven together   install_desktop_launcher.sh   one shortcut for run-all.sh
+docs/             this manual (docs/tools/build_docs.py regenerates it)</code></pre>
+
+<h3 id="inst-test">First test (no PLC needed)</h3>
+<pre><code>cd ballplate-sim
+./run.sh                    # simulator + mock PLC + Godot window</code></pre>
+<p>The Godot window opens with the tilting table; the mock PLC holds the ball at the centre. Close the window (or press Ctrl+C) to stop everything; logs are in <code>logs/</code>. Run the automated tests of any simulation with <code>cd &lt;sim&gt;-sim &amp;&amp; .venv/bin/python -m pytest -q</code> (and in <code>plc-hub</code> for the hub).</p>
+
+<h3 id="inst-net">Network and firewall</h3>
+<pre><code># Ubuntu
+sudo ufw allow 4840/tcp
+# Fedora
+sudo firewall-cmd --add-port=4840/tcp --permanent &amp;&amp; sudo firewall-cmd --reload</code></pre>
+<p>Only TCP 4840 must be reachable from the PLC. The UDP ports between simulator and Godot (see the table above) stay on <code>127.0.0.1</code> unless Godot runs on another computer.</p>
+<p><b>Godot on another computer:</b> set <code>[visual] host = "&lt;ip of the Godot computer&gt;"</code> in the simulation's config file and start <code>godot --path &lt;sim&gt;/godot -- --port &lt;state port&gt; --cmd-port &lt;command port&gt;</code> there; Godot answers to whichever address the state comes from.</p>
+<h3>Desktop shortcuts</h3>
+<pre><code>cd ballplate-sim && tools/install_desktop_launcher.sh --no-mock     # one simulation, real PLC
+./install_desktop_launcher.sh --tile                                  # all seven, windows tiled
+./install_desktop_launcher.sh --one-window                            # all seven in one window with tabs</code></pre>
+<p>The extra arguments are stored in the shortcut and passed on to <code>run.sh</code> / <code>run-all.sh</code>. The launchers are created in <code>~/.local/share/applications</code> and on <code>~/Desktop</code>.</p>
+
+<h2 id="run">2  Running the simulations</h2>
+<h3 id="run-modes">Mock PLC or real PLC</h3>
+<ul>
+<li><code>./run.sh</code> (default) starts the simulator, a <b>mock PLC</b> and the Godot view. Use it to try a simulation or to see what a correct controller does.</li>
+<li><code>./run.sh --no-mock</code> starts only the simulator and the view; <b>your PLC</b> connects to <code>opc.tcp://&lt;this-pc&gt;:4840</code>. The window title then reads “… (PLC Controlled)”; with the mock PLC it reads “… (Mock PLC)”.</li>
+<li><code>./run.sh --no-godot</code> runs headless (SSH, servers).</li>
+</ul>
+<p>Without any PLC connected each simulation falls back to a safe behaviour (the table levels itself, the robot waits at the ready position, …).</p>
+
+<h3 id="run-all">All seven simulations together</h3>
+<p>One PLC connection controls every simulation at the same time. From the project folder:</p>
+<pre><code>./run-all.sh                  # real PLC: seven simulators + seven Godot windows
+./run-all.sh --tile           # ... windows arranged in a 4 x 2 grid on the screen
+./run-all.sh --one-window     # ONE Godot window with a tab per simulation (godot-all)
+./run-all.sh --only level,robot          # only some of them
+./run-all.sh --mock           # every simulation with its own mock PLC (demo without PLC)
+./run-all.sh --no-godot       # headless
+./run-all.sh --godot /path/to/Godot_v4.3-stable_linux.x86_64</code></pre>
+<p>The first simulation starts the hub; the others find it. <b>Ctrl+C</b> stops everything. Closing the Godot window of one simulation stops only that simulation (in <code>--one-window</code> mode closing the window stops all). The hub stays up for 30 s after the last simulation ended. Logs: <code>logs/run-all-&lt;sim&gt;.log</code> and each simulation's <code>logs/</code> folder. Options of the shared environment: <code>VENV=&lt;dir&gt;</code>, <code>GODOT=&lt;command&gt;</code>.</p>
+<div class="note">With a dead (stopped) simulation its tags show their default value with <b>bad quality</b>; the CODESYS variables freeze and the Data Source Manager flags the data as not current. This is intended.</div>
+
+<h3 id="run-one">One simulation</h3>
+<p>Every simulation has a <code>run.sh</code> with the same options:</p>
+<table><thead><tr><th>Option</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>--no-mock</code></td><td>real PLC: no mock PLC, the PLC connects to <code>opc.tcp://&lt;this-pc&gt;:4840</code></td></tr>
+<tr><td><code>--no-godot</code></td><td>headless</td></tr>
+<tr><td><code>--godot &lt;path&gt;</code></td><td>Godot executable (or environment variable <code>GODOT</code>)</td></tr>
+<tr><td><code>--publish-cap-ms &lt;ms&gt;</code></td><td>serve OPC UA clients at least this often even if they ask for 1000 ms (default 20, 0 = off)</td></tr>
+<tr><td><code>VENV=&lt;dir&gt;</code> (environment)</td><td>use another Python environment (default <code>./.venv</code>)</td></tr>
+</tbody></table>
+<p>Simulation specific options (they configure the mock PLC):</p>
+<table><thead><tr><th>Script</th><th>Mock PLC does (without <code>--no-mock</code>)</th><th>Extra options of that script</th></tr></thead><tbody><tr><td><code>ballplate-sim/run.sh</code></td><td>PD controller holding the ball at the centre</td><td><code>--pattern center|circle|square</code></td></tr><tr><td><code>valve-sim/run.sh</code></td><td>opens and closes the valve</td><td><code>--hold &lt;s&gt; (wait at each end), --once</code></td></tr><tr><td><code>transport-sim/run.sh</code></td><td>sorts item types 1-4 onto T2..T5</td><td><code>--speed &lt;0..32767&gt; (raw conveyor speed)</code></td></tr><tr><td><code>level-sim/run.sh</code></td><td>on/off controller on the level switches, or PI controller</td><td><code>--mode onoff|pi, --setpoint &lt;%&gt; (pi), --open-pct &lt;%&gt; (onoff)</code></td></tr><tr><td><code>intersection-sim/run.sh</code></td><td>fixed-time two-phase signals with pedestrian requests</td><td><code>--green &lt;s&gt; (green time per direction)</code></td></tr><tr><td><code>jacket-sim/run.sh</code></td><td>two PI loops: temperature -&gt; heater, level -&gt; inflow</td><td><code>--temp-sp &lt;degC&gt;, --level-sp &lt;m&gt;, --steps &lt;s&gt; (toggle the setpoints)</code></td></tr><tr><td><code>robot-sim/run.sh</code></td><td>PLC side of the cell (gripper, holder, transport motor)</td><td><code>-</code></td></tr></tbody></table>
+<p>Examples: <code>./ballplate-sim/run.sh --pattern circle</code>, <code>./level-sim/run.sh --mode pi --setpoint 60</code>, <code>./jacket-sim/run.sh --temp-sp 80 --level-sp 0.6 --steps 120</code>, <code>./intersection-sim/run.sh --no-mock</code>.</p>
+
+<h3 id="run-manual">Manual start (three terminals)</h3>
+<pre><code>cd ballplate-sim && . .venv/bin/activate
+export PYTHONPATH=../plc-hub          # the hub package (run.sh does this for you)
+python -m ballplate.sim               # terminal 1: simulator (starts the hub if needed)
+python -m ballplate.mock_plc          # terminal 2: mock PLC            (omit for a real PLC)
+godot --path godot                    # terminal 3: 3D view + panel
+python -m plchub.status               # hub: which simulations are alive, how many PLC clients</code></pre>
+<p>The package names are <code>ballplate</code>, <code>valvesim</code>, <code>transportsim</code>, <code>levelsim</code>, <code>intersectionsim</code>, <code>jacketsim</code>, <code>robotsim</code> (<code>python -m &lt;package&gt;.sim</code> and <code>.mock_plc</code>). <code>-v</code> turns on debug logging. For hub-less development set <code>[opcua] mode = "standalone"</code> in the simulation's config; it then runs its own server on <code>endpoint</code>.</p>
+
+<h3 id="run-plc">Connecting the PLC (CODESYS)</h3>
+<ol>
+<li>Start the simulations with <code>--no-mock</code> (or <code>run-all.sh</code>) and make sure TCP 4840 is open.</li>
+<li>In CODESYS add an OPC UA connection in the <b>Data Source Manager</b>: endpoint <code>opc.tcp://&lt;pc-ip&gt;:4840</code>, security <i>None</i>, anonymous login. One connection serves all simulations.</li>
+<li>Browse or import the tags: namespace <code>urn:plcdemo:simulation</code> (<b>ns=2</b>), node ids are the string tag names (for example <code>F_YR10</code>, <code>T_FCV10</code>, <code>R_YH01</code>). The complete lists with types and directions are in the appendix of each simulation below and in <code>plc-hub/plchub/manifest.py</code>.</li>
+<li>Map the tags to your IO variables (the simulations do not depend on the %I / %Q addresses, only on the tag names).</li>
+</ol>
+<div class="note"><b>Update rate:</b> the Data Source Manager keeps its subscription time only if it matches the cycle of the <b>DatasourcesTasks</b> task (for example 40 ms subscription with a 10 ms task). Otherwise it falls back to 1000 ms. The hub serves slow clients faster anyway (<code>publishing_interval_cap_ms = 20</code>), but match the two settings for the best result. Details: <code>ballplate-sim/codesys/README.md</code>.</div>
+<p>Useful checks: <code>python -m plchub.status</code> (alive simulations, PLC clients), <code>plc-hub/logs/hub.log</code>, and <code>python -m tools.browse_nodes opc.tcp://&lt;pc&gt;:4840</code> / <code>python -m tools.rate_check opc.tcp://&lt;pc&gt;:4840</code> inside <code>ballplate-sim</code> (browse the server, measure the update rate).</p>
+
+<h3 id="run-view">The Godot view</h3>
+<ul>
+<li><b>Camera</b> (all views): mouse drag orbits, middle-drag pans, wheel zooms; keys: arrows pan, <kbd>Shift</kbd>+arrows orbit, <kbd>+</kbd> / <kbd>-</kbd> (or PageUp / PageDown) zoom, <kbd>Home</kbd> resets the view. A hint line is shown at the bottom.</li>
+<li><b>Panel</b> (right): semi-transparent, organised in tabs; the values are sent to the simulator immediately. “Waiting for simulator on UDP port …” means the simulator is not running yet.</li>
+<li><b>HUD</b> (top left): current state, PLC command / feedback values, scoreboards and fault messages.</li>
+<li><b>One-window viewer</b> (<code>run-all.sh --one-window</code>): one tab per simulation; only the visible tab gets the keyboard and mouse; the window title shows the active simulation.</li>
+</ul>
+
+<h3 id="run-trouble">Troubleshooting</h3>
+<table><thead><tr><th>Symptom</th><th>Check</th></tr></thead><tbody>
+<tr><td><code>python3 -m venv</code> fails</td><td>Ubuntu: <code>sudo apt install python3-venv</code></td></tr>
+<tr><td>“Godot not found”</td><td>install it as described above or pass <code>--godot &lt;path&gt;</code> / <code>GODOT=…</code>; the simulator keeps running without a view</td></tr>
+<tr><td>Godot window shows “Waiting for simulator …”</td><td>the simulator is not running or uses other UDP ports; check <code>logs/sim.log</code></td></tr>
+<tr><td>“server did not come up”</td><td>another program uses TCP 4840 (the launcher refuses a foreign server); look at <code>logs/sim.log</code> and <code>plc-hub/logs/hub.log</code></td></tr>
+<tr><td>PLC cannot connect</td><td>firewall (TCP 4840), the PC's IP address, simulations started with <code>--no-mock</code>; <code>python -m plchub.status</code> shows the PLC client count</td></tr>
+<tr><td>PLC values arrive once per second</td><td>subscription time and DatasourcesTasks cycle do not match (see above)</td></tr>
+<tr><td>A simulation's PLC variables are frozen</td><td>that simulation is not running (tags have bad quality) or its process died: <code>python -m plchub.status</code>, <code>logs/sim.log</code></td></tr>
+<tr><td>Window title still shows “(DEBUG)”</td><td>the title is re-applied every 0.5 s; if it persists, Godot is a debug build that rewrote it – tell the maintainer</td></tr>
+<tr><td>Everything is slow with seven windows</td><td>use <code>--one-window</code> (only the visible tab is rendered) or <code>--no-godot</code> for the simulations you do not look at</td></tr>
+</tbody></table>
+
+<h2 id="adjust">3  Adjustment options</h2>
+<h3 id="adj-where">Where settings live</h3>
+<table><thead><tr><th>Where</th><th>What</th><th>When it takes effect</th></tr></thead><tbody>
+<tr><td><b>Godot panel</b></td><td>process parameters, test aids, faults, scenarios, forced values</td><td>immediately while running; not stored (the next start uses the defaults from the config file)</td></tr>
+<tr><td><b><code>&lt;sim&gt;-sim/config/*.toml</code></b></td><td>start-up defaults of the parameters, scaling, ports, OPC UA mode, seeds</td><td>after restarting that simulation</td></tr>
+<tr><td><b><code>plc-hub/config/hub.toml</code></b></td><td>the common server: port, namespaces, stop delay, heartbeat, subscription cap</td><td>after the hub has stopped and restarted</td></tr>
+<tr><td><b><code>run.sh</code> / <code>run-all.sh</code> options</b></td><td>mock PLC behaviour, publishing cap, which Godot, which simulations</td><td>at start</td></tr>
+</tbody></table>
+<h3 id="adj-common">Common settings (every config file)</h3>
+<table><thead><tr><th>Section / key</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>[opcua] mode</code></td><td><code>"hub"</code> (default, shared server on 4840) or <code>"standalone"</code> (own server on <code>endpoint</code>, used by tests / development)</td></tr>
+<tr><td><code>[opcua] publishing_interval_cap_ms</code></td><td>standalone mode: serve clients at least this often (0 = exactly what they ask for)</td></tr>
+<tr><td><code>[opcua] username / password</code></td><td>optional login for standalone mode (the hub accepts anonymous clients)</td></tr>
+<tr><td><code>[sim] cycle_ms</code></td><td>exchange / visualisation period (default 10 ms)</td></tr>
+<tr><td><code>[sim] seed</code> / <code>random_seed</code></td><td>random test signals / traffic / item sequence: 0 = different every start, otherwise repeatable</td></tr>
+<tr><td><code>[visual] host / port / command_port / enabled</code></td><td>where the simulator sends the state (Godot), where it listens for the panel values, switch the view off</td></tr>
+</tbody></table>
+<details><summary>Hub configuration <code>plc-hub/config/hub.toml</code></summary><pre><code># Common OPC UA server (hub) for all simulations: one endpoint, all tags in namespace ns=2.
+# It is started automatically by the first simulation that runs and stops when the last one has stopped
+# (after stop_delay_s).  The PLC connects to opc.tcp://&lt;this-pc&gt;:&lt;port&gt; with ONE data source connection.
+
+[hub]
+port = 4840
+namespace_uri = &quot;urn:plcdemo:simulation&quot;        # ns=2: all PLC tags (string node ids = tag names)
+diag_namespace_uri = &quot;urn:plcdemo:hub&quot;          # ns=3: hub diagnostics (PlcClients, per simulation Alive / Heartbeat)
+publishing_interval_cap_ms = 20                 # serves slow PLC clients faster; 0 = off (see ballplate-sim README)
+stop_delay_s = 30.0                             # keep running this long after the last simulation has stopped (0 = stop at once)
+heartbeat_timeout_s = 1.0                       # a simulation silent for this long counts as dead: its tags -&gt; default + bad quality
+log_file = &quot;logs/hub.log&quot;                       # relative to plc-hub/ (empty = standard output)
+</code></pre></details>
+<p>Every Godot panel value that is also a configuration default is listed below under its simulation. Never put passwords or tokens into the repository.</p>
+
+<h3 id="sim-ballplate">Ball on a tilting table <span style="color:var(--muted);font-weight:400">(ballplate-sim)</span></h3>
+<p>Rolling ball on a 2 m x 2 m tilting plate; the PLC controls the two tilt angles (cascade of position / velocity / acceleration feedbacks).</p>
+<p>Exercise topic: PD / cascade control, 2-axis, fast loops (10 ms). UDP ports <code>9870</code> (state to Godot) and <code>9871</code> (UI values back). Mock PLC: PD controller holding the ball at the centre.</p>
+<h4>Tab “Dynamics”</h4>
+<h5>Dynamics</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Elasticity (&lt;0: no walls)</td><td>number</td><td>-1.0 .. 1.0</td><td>0.05</td></tr><tr><td>Static friction</td><td>number</td><td>0.0 .. 1.5</td><td>0.01</td></tr><tr><td>Dynamic friction</td><td>number</td><td>0.0 .. 1.5</td><td>0.01</td></tr></tbody></table>
+<h5>Velocity range [m/s] (raw scaling)</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Min velocity</td><td>number</td><td>-5.0 .. 0.0</td><td>0.05</td></tr><tr><td>Max velocity</td><td>number</td><td>0.0 .. 5.0</td><td>0.05</td></tr><tr><td>Limit ball velocity to range</td><td>checkbox</td><td></td><td></td></tr></tbody></table>
+<h5>Forced velocity [m/s]</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Velocity setpoint X</td><td>number</td><td>-3.0 .. 3.0</td><td>0.05</td></tr><tr><td>Set velocity X (RX11)</td><td>checkbox</td><td></td><td></td></tr><tr><td>Velocity setpoint Y</td><td>number</td><td>-3.0 .. 3.0</td><td>0.05</td></tr><tr><td>Set velocity Y (RX21)</td><td>checkbox</td><td></td><td></td></tr></tbody></table>
+<h5>Forced position [m]</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Distance setpoint X</td><td>number</td><td>-1.5 .. 1.5</td><td>0.05</td></tr><tr><td>Set distance X (RX12)</td><td>checkbox</td><td></td><td></td></tr><tr><td>Distance setpoint Y</td><td>number</td><td>-1.5 .. 1.5</td><td>0.05</td></tr><tr><td>Set distance Y (RX22)</td><td>checkbox</td><td></td><td></td></tr></tbody></table>
+<h4>Tab “Imperfections”</h4>
+<h5>Sensor feedback (F_XG words)</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Noise distance [mm, std dev]</td><td>number</td><td>0.0 .. 50.0</td><td>0.1</td></tr><tr><td>Noise velocity [mm/s]</td><td>number</td><td>0.0 .. 100.0</td><td>0.5</td></tr><tr><td>Noise acceleration [m/s2]</td><td>number</td><td>0.0 .. 5.0</td><td>0.01</td></tr><tr><td>Delay [ms]</td><td>number</td><td>0.0 .. 500.0</td><td>5.0</td></tr><tr><td>Quantisation [bits] (16 = off)</td><td>number</td><td>1.0 .. 16.0</td><td>1.0</td></tr></tbody></table>
+<h5>Tilt actuator (F_YR words)</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Dead time [ms]</td><td>number</td><td>0.0 .. 500.0</td><td>5.0</td></tr><tr><td>Backlash [deg]</td><td>number</td><td>0.0 .. 5.0</td><td>0.05</td></tr><tr><td>Calibration offset X [deg]</td><td>number</td><td>-5.0 .. 5.0</td><td>0.05</td></tr><tr><td>Calibration offset Y [deg]</td><td>number</td><td>-5.0 .. 5.0</td><td>0.05</td></tr></tbody></table>
+<h4>Tab “Faults”</h4>
+<h5>Random faults (0 = off)</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Pushes per minute</td><td>number</td><td>0.0 .. 60.0</td><td>0.5</td></tr><tr><td>Push size [m/s]</td><td>number</td><td>0.0 .. 2.0</td><td>0.05</td></tr><tr><td>Feedback freezes per minute</td><td>number</td><td>0.0 .. 60.0</td><td>0.5</td></tr><tr><td>Freeze duration [s]</td><td>number</td><td>0.0 .. 30.0</td><td>0.5</td></tr><tr><td>Actuator sticks per minute</td><td>number</td><td>0.0 .. 60.0</td><td>0.5</td></tr><tr><td>Stick duration [s]</td><td>number</td><td>0.0 .. 30.0</td><td>0.5</td></tr><tr><td>Seed (0 = random)</td><td>number</td><td>0.0 .. 99999.0</td><td>1.0</td></tr><tr><td>Restart random generators / apply seed</td><td>button</td><td></td><td></td></tr></tbody></table>
+<h5>Trigger now</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Push the ball (random direction)</td><td>button</td><td></td><td></td></tr><tr><td>Freeze the feedback words</td><td>button</td><td></td><td></td></tr><tr><td>Stick the tilt actuator</td><td>button</td><td></td><td></td></tr></tbody></table>
+<h5>Sticky patch on the plate</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Sticky patch</td><td>checkbox</td><td></td><td></td></tr><tr><td>Patch centre X [m]</td><td>number</td><td>-1.0 .. 1.0</td><td>0.05</td></tr><tr><td>Patch centre Y [m]</td><td>number</td><td>-1.0 .. 1.0</td><td>0.05</td></tr><tr><td>Patch radius [m]</td><td>number</td><td>0.05 .. 1.0</td><td>0.05</td></tr><tr><td>Extra rolling drag [g]</td><td>number</td><td>0.0 .. 1.0</td><td>0.01</td></tr></tbody></table>
+<h4>Tab “Scenario”</h4>
+<h5>Release the ball</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Position X [m]</td><td>number</td><td>-0.9 .. 0.9</td><td>0.05</td></tr><tr><td>Position Y [m]</td><td>number</td><td>-0.9 .. 0.9</td><td>0.05</td></tr><tr><td>Velocity X [m/s]</td><td>number</td><td>-1.0 .. 1.0</td><td>0.05</td></tr><tr><td>Velocity Y [m/s]</td><td>number</td><td>-1.0 .. 1.0</td><td>0.05</td></tr><tr><td>Release ball here</td><td>button</td><td></td><td></td></tr><tr><td>Random release (seeded)</td><td>button</td><td></td><td></td></tr></tbody></table>
+<h5>Target for the measurement</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Target X [m]</td><td>number</td><td>-0.9 .. 0.9</td><td>0.05</td></tr><tr><td>Target Y [m]</td><td>number</td><td>-0.9 .. 0.9</td><td>0.05</td></tr><tr><td>Zone radius [m]</td><td>number</td><td>0.01 .. 0.5</td><td>0.01</td></tr><tr><td>Start measurement now</td><td>button</td><td></td><td></td></tr></tbody></table>
+<h4>Tab “View”</h4>
+<h5>View aids</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Show ball trail</td><td>checkbox</td><td></td><td></td></tr></tbody></table>
+<details><summary>Configuration file <code>ballplate-sim/config/sim.toml</code> (start-up defaults; restart the simulation after changing it)</summary><pre><code># Rolling-table simulator configuration
+#
+# The simulator is the OPC UA *server*.  The PLC (CODESYS Data Source Manager,
+# or any OPC UA client) connects to it.  Only the eight INT words below are
+# exposed; all other parameters and commands are set from the Godot UI.
+
+[opcua]
+# mode = &quot;hub&quot;: all simulations share ONE OPC UA server (plc-hub, port 4840, all tags in ns=2), started automatically by the
+# first simulation.  mode = &quot;standalone&quot;: this simulation runs its own server on `endpoint` (used by the tests / development).
+mode          = &quot;hub&quot;
+endpoint      = &quot;opc.tcp://0.0.0.0:4840&quot;
+namespace_uri = &quot;urn:ballplate:simulation&quot;
+# 0 = give each client exactly the publishing interval it asks for.  A value &gt; 0 caps it (default 20):
+# a client that asks for 1000 ms is then served every 20 ms (keep-alive/lifetime are scaled so its
+# time-outs stay the same).  Use when the PLC&#x27;s OPC UA client refuses to go below 1 s.
+publishing_interval_cap_ms = 20
+# Optional user/password.  Leave out for anonymous access (first tests).
+# username = &quot;plc&quot;
+# password = &quot;change-me&quot;
+
+[sim]
+cycle_ms      = 10      # OPC UA exchange + visualisation period
+physics_dt_ms = 1       # integrator step (cycle_ms must be a multiple)
+comm_loss_levels_table = true   # no OPC UA client connected -&gt; table levels itself
+
+[table]
+size_m          = 2.0     # square, +-1 m
+ball_radius_m   = 0.06    # 12 cm diameter
+ball_mass_kg    = 0.5
+wall_height_m   = 0.12
+wall_thickness_m = 0.003   # visual only: the physical wall is the table edge (+-size/2)
+tilt_max_deg    = 15.0
+tilt_rate_deg_s = 60.0
+tilt_tau_s      = 0.05
+
+# Defaults for values that can be changed live in the Godot UI
+[contact]
+mu_s    = 0.35      # static friction (UI: &quot;Static friction&quot;)
+mu_k    = 0.25      # dynamic friction (UI: &quot;Dynamic friction&quot;)
+c_rr    = 0.002     # rolling resistance
+e_wall  = 0.6       # elasticity (UI); a NEGATIVE value removes the walls
+mu_wall = 0.2
+
+[limits]
+limit_velocity = false  # clamp ball velocity to [vel_min, vel_max] (UI checkbox)
+
+# Raw word scaling.  The PLC must use the same ranges to convert back.
+[scaling]
+raw_max   = 32000       # raw INT range is +-raw_max
+tilt_deg  = 15.0        # F_YR10 / F_YR20: +-raw_max  &lt;-&gt;  +-tilt_deg
+accel_ms2 = 9.81        # F_XG10 / F_XG20: +-raw_max  &lt;-&gt;  +-accel_ms2 (negative allowed)
+dist_m    = 1.0         # F_XG12 / F_XG22: +-raw_max  &lt;-&gt;  +-dist_m
+vel_min   = -0.4        # F_XG11 / F_XG21: vel_min..vel_max &lt;-&gt; -raw_max..+raw_max
+vel_max   = 0.4         # (vel range is editable in the Godot UI)
+
+[visual]
+host         = &quot;127.0.0.1&quot;   # where Godot listens for state (UDP)
+port         = 9870
+command_port = 9871          # where the simulator listens for Godot&#x27;s UI commands
+enabled      = true
+
+# Test aids for the PLC (all off by default; the Godot panel overrides them while running)
+[imperfections]
+noise_pos_mm       = 0.0     # noise on the distance words (std dev)
+noise_vel_mms      = 0.0     # noise on the velocity words
+noise_acc_ms2      = 0.0     # noise on the acceleration words
+feedback_delay_ms  = 0.0     # delay of all feedback words
+quantisation_bits  = 16      # effective resolution of the feedback words (16 = full)
+tilt_dead_time_ms  = 0.0     # dead time of the tilt command
+tilt_backlash_deg  = 0.0     # play in the tilt mechanism
+tilt_offset_x_deg  = 0.0     # calibration offset of the tilt
+tilt_offset_y_deg  = 0.0
+
+[faults]
+kicks_per_min             = 0.0   # random pushes of the ball
+kick_speed_ms             = 0.3   # push size (velocity change)
+feedback_freezes_per_min  = 0.0   # stuck sensor / communication drop
+feedback_freeze_s         = 1.0
+actuator_sticks_per_min   = 0.0   # tilt actuator holds its last command
+actuator_stick_s          = 1.0
+</code></pre></details>
+<details><summary>Tags of this simulation (8)</summary><p><b>Namespace ns=2</b> (<code>urn:plcdemo:simulation</code>), folder <code>Simulations/Ballplate</code>, string node ids = tag names.</p>
+<h5>PLC → simulation (the PLC writes) - 2 tags</h5><table><thead><tr><th>Tag</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>F_YR10</code></td><td>Int16</td><td>Tilt X direction</td></tr><tr><td><code>F_YR20</code></td><td>Int16</td><td>Tilt Y direction</td></tr></tbody></table>
+<h5>Simulation → PLC (the PLC reads) - 6 tags</h5><table><thead><tr><th>Tag</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>F_XG10</code></td><td>Int16</td><td>Acceleration X direction</td></tr><tr><td><code>F_XG11</code></td><td>Int16</td><td>Velocity X direction</td></tr><tr><td><code>F_XG12</code></td><td>Int16</td><td>Distance X direction</td></tr><tr><td><code>F_XG20</code></td><td>Int16</td><td>Acceleration Y direction</td></tr><tr><td><code>F_XG21</code></td><td>Int16</td><td>Velocity Y direction</td></tr><tr><td><code>F_XG22</code></td><td>Int16</td><td>Distance Y direction</td></tr></tbody></table></details>
+
+
+<h3 id="sim-valve">Bistable valve <span style="color:var(--muted);font-weight:400">(valve-sim)</span></h3>
+<p>Double-solenoid valve with transit times and action delays, safeguards and forced feedbacks.</p>
+<p>Exercise topic: Sequencing, supervision of two-state actuators. UDP ports <code>9872</code> (state to Godot) and <code>9873</code> (UI values back). Mock PLC: opens and closes the valve.</p>
+<h4>Tab “Panel”</h4>
+<h5>Transit time [s] (full stroke)</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>To High (PTDTH)</td><td>number</td><td>0.05 .. 120.0</td><td>0.1</td></tr><tr><td>To Low (PTDTL)</td><td>number</td><td>0.05 .. 120.0</td><td>0.1</td></tr></tbody></table>
+<h5>Action delay before moving [s]</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Leaving Low (PADFL)</td><td>number</td><td>0.0 .. 30.0</td><td>0.1</td></tr><tr><td>Leaving High (PADFH)</td><td>number</td><td>0.0 .. 30.0</td><td>0.1</td></tr><tr><td>Travel to end (stroke completes if command removed)</td><td>checkbox</td><td></td><td></td></tr></tbody></table>
+<h5>Safeguarding (forces that state, ignores commands)</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Safeguard High (FSH)</td><td>checkbox</td><td></td><td></td></tr><tr><td>Safeguard Low (FSL)</td><td>checkbox</td><td></td><td></td></tr></tbody></table>
+<h5>Force feedbacks (fault injection)</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Force V_XGH / V_XGL true (FH)</td><td>checkbox</td><td></td><td></td></tr><tr><td>Force V_XGH / V_XGL false (FL)</td><td>checkbox</td><td></td><td></td></tr></tbody></table>
+<h5>Set valve position directly</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Set to Low</td><td>button</td><td></td><td></td></tr><tr><td>Set to High</td><td>button</td><td></td><td></td></tr></tbody></table>
+<details><summary>Configuration file <code>valve-sim/config/valve.toml</code> (start-up defaults; restart the simulation after changing it)</summary><pre><code># Valve simulator configuration (bistable valve, double solenoid)
+#
+# The simulator is the OPC UA *server*; the PLC connects as a client (CODESYS Data Source Manager).
+# Only the four Bool IOs are exposed; all valve parameters are set in the Godot UI.
+# Default ports differ from the rolling-table simulator so both can run on one PC.
+
+[opcua]
+# mode = &quot;hub&quot;: all simulations share ONE OPC UA server (plc-hub, port 4840, all tags in ns=2), started automatically by the
+# first simulation.  mode = &quot;standalone&quot;: this simulation runs its own server on `endpoint` (used by the tests / development).
+mode          = &quot;hub&quot;
+endpoint      = &quot;opc.tcp://0.0.0.0:4841&quot;
+namespace_uri = &quot;urn:valvesim:simulation&quot;
+publishing_interval_cap_ms = 20      # see rolling-table README: serves slow PLC clients faster; 0 = off
+# username = &quot;plc&quot;
+# password = &quot;change-me&quot;
+
+[sim]
+cycle_ms = 10
+
+# Defaults for values that can be changed live in the Godot UI (names as in fbValveSimulator)
+[valve]
+transit_to_high_s = 3.0     # PTDTH  full travel low -&gt; high
+transit_to_low_s  = 3.0     # PTDTL  full travel high -&gt; low
+action_delay_from_low_s  = 0.5   # PADFL  delay after the command before the valve leaves Low
+action_delay_from_high_s = 0.5   # PADFH  delay after the command before the valve leaves High
+travel_to_end = true        # a started travel is completed even if the command is removed
+start_high    = false       # initial position (false = Low / closed)
+
+[visual]
+host         = &quot;127.0.0.1&quot;   # where Godot listens for state (UDP)
+port         = 9872
+command_port = 9873          # where the simulator listens for Godot&#x27;s UI commands
+enabled      = true
+</code></pre></details>
+<details><summary>Tags of this simulation (4)</summary><p><b>Namespace ns=2</b> (<code>urn:plcdemo:simulation</code>), folder <code>Simulations/Valve</code>, string node ids = tag names.</p>
+<h5>PLC → simulation (the PLC writes) - 2 tags</h5><table><thead><tr><th>Tag</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>V_YH</code></td><td>Boolean</td><td>Valve command high</td></tr><tr><td><code>V_YL</code></td><td>Boolean</td><td>Valve command low</td></tr></tbody></table>
+<h5>Simulation → PLC (the PLC reads) - 2 tags</h5><table><thead><tr><th>Tag</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>V_XGH</code></td><td>Boolean</td><td>Valve is high</td></tr><tr><td><code>V_XGL</code></td><td>Boolean</td><td>Valve is low</td></tr></tbody></table></details>
+
+
+<h3 id="sim-transport">Transport and sorting <span style="color:var(--muted);font-weight:400">(transport-sim)</span></h3>
+<p>Main conveyor with a detector and four ejectors onto four side conveyors with stores; item types 1-5.</p>
+<p>Exercise topic: Sorting / tracking, motors and ejectors. UDP ports <code>9874</code> (state to Godot) and <code>9875</code> (UI values back). Mock PLC: sorts item types 1-4 onto T2..T5.</p>
+<h4>Tab “Items”</h4>
+<h5>Item feed on T1</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Feed items (XE)</td><td>checkbox</td><td></td><td></td></tr><tr><td>Allow untreated items, type 5 (XE01)</td><td>checkbox</td><td></td><td></td></tr></tbody></table>
+<h5>Item sequence (for repeatable tests)</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Fixed repeating sequence instead of random</td><td>checkbox</td><td></td><td></td></tr><tr><td>Sequence (item types 1-5)</td><td>text</td><td></td><td></td></tr><tr><td>Seed, random mode (0 = random)</td><td>number</td><td>0.0 .. 99999.0</td><td>1.0</td></tr><tr><td>Feed rate [items/min] (0 = max)</td><td>number</td><td>0.0 .. 120.0</td><td>1.0</td></tr><tr><td>Restart sequence / apply seed</td><td>button</td><td></td><td></td></tr><tr><td>Reset scoreboard</td><td>button</td><td></td><td></td></tr></tbody></table>
+<h5>Single actions</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Feed single item (XES)</td><td>button</td><td></td><td></td></tr><tr><td>Empty transport (RX)</td><td>button</td><td></td><td></td></tr></tbody></table>
+<h5>Stores</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Empty store ‹n› (RXQ0‹n›)</td><td>button</td><td></td><td></td></tr><tr><td>Enter untreated item in store 1 (XES01)</td><td>button</td><td></td><td></td></tr></tbody></table>
+<h4>Tab “Timing”</h4>
+<h5>Motors [s]</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Start delay</td><td>number</td><td>0.0 .. 10.0</td><td>0.05</td></tr><tr><td>Stop delay</td><td>number</td><td>0.0 .. 10.0</td><td>0.05</td></tr></tbody></table>
+<h5>Ejectors [s]</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Extend time</td><td>number</td><td>0.01 .. 10.0</td><td>0.05</td></tr><tr><td>Retract time</td><td>number</td><td>0.01 .. 10.0</td><td>0.05</td></tr><tr><td>Delay before retracting</td><td>number</td><td>0.0 .. 10.0</td><td>0.05</td></tr><tr><td>Delay before extending</td><td>number</td><td>0.0 .. 10.0</td><td>0.05</td></tr></tbody></table>
+<h5>Conveyor speed (animation tick period)</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Period at full speed [ms]</td><td>number</td><td>2.0 .. 500.0</td><td>1.0</td></tr><tr><td>Period at min speed [ms]</td><td>number</td><td>3.0 .. 1000.0</td><td>1.0</td></tr><tr><td>Ticks per animation tick</td><td>number</td><td>1.0 .. 10.0</td><td>1.0</td></tr></tbody></table>
+<h4>Tab “Faults”</h4>
+<h5>Random faults (0 = off)</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Ejector jam per stroke [%]</td><td>number</td><td>0.0 .. 100.0</td><td>1.0</td></tr><tr><td>Jam duration [s]</td><td>number</td><td>0.0 .. 60.0</td><td>0.5</td></tr><tr><td>Sensor dropouts per minute</td><td>number</td><td>0.0 .. 600.0</td><td>1.0</td></tr><tr><td>Dropout duration [s]</td><td>number</td><td>0.0 .. 10.0</td><td>0.1</td></tr><tr><td>Conveyor trips per minute (each)</td><td>number</td><td>0.0 .. 60.0</td><td>0.5</td></tr></tbody></table>
+<h5>Trigger now</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Trip conveyor T‹n›</td><td>button</td><td></td><td></td></tr><tr><td>Jam ejector ‹n› on its next stroke</td><td>button</td><td></td><td></td></tr><tr><td>Drop out all sensors now</td><td>button</td><td></td><td></td></tr></tbody></table>
+<h4>Tab “Forces”</h4>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Force stop motor (FSL11-15) - one checkbox per unit (5)</td><td>checkbox</td><td></td><td></td></tr><tr><td>Force extend ejector (FSH21-24) - one checkbox per unit (4)</td><td>checkbox</td><td></td><td></td></tr><tr><td>Force retract ejector (FSL21-24) - one checkbox per unit (4)</td><td>checkbox</td><td></td><td></td></tr><tr><td>Feedbacks extended+retracted TRUE (FH21-24) - one checkbox per unit (4)</td><td>checkbox</td><td></td><td></td></tr><tr><td>Feedbacks extended+retracted FALSE (FL21-24) - one checkbox per unit (4)</td><td>checkbox</td><td></td><td></td></tr><tr><td>Item-in-front sensor TRUE (FH11-14) - one checkbox per unit (4)</td><td>checkbox</td><td></td><td></td></tr><tr><td>Item-in-front sensor FALSE (FL11-14) - one checkbox per unit (4)</td><td>checkbox</td><td></td><td></td></tr></tbody></table>
+<details><summary>Configuration file <code>transport-sim/config/transport.toml</code> (start-up defaults; restart the simulation after changing it)</summary><pre><code># Transport / sorting simulator configuration
+#
+# Main conveyor T1 carries items past a detector and four ejectors; each ejector pushes its item
+# onto a side conveyor (T2..T5) that ends in a store.  Items that reach the end of T1 go to store 1.
+# The simulator is the OPC UA *server*; the PLC connects as a client (CODESYS Data Source Manager).
+# Only the PLC IO is exposed; everything else (item feed, forces, timing) is set in the Godot UI.
+# Defaults differ from the other simulations (table 4840, valve 4841) so they can run side by side.
+
+[opcua]
+# mode = &quot;hub&quot;: all simulations share ONE OPC UA server (plc-hub, port 4840, all tags in ns=2), started automatically by the
+# first simulation.  mode = &quot;standalone&quot;: this simulation runs its own server on `endpoint` (used by the tests / development).
+mode          = &quot;hub&quot;
+endpoint      = &quot;opc.tcp://0.0.0.0:4842&quot;
+namespace_uri = &quot;urn:transportsim:simulation&quot;
+publishing_interval_cap_ms = 20      # serves PLC clients that insist on 1000 ms faster; 0 = off
+# username = &quot;plc&quot;
+# password = &quot;change-me&quot;
+
+[sim]
+cycle_ms = 10
+random_seed = 0                      # 0 = different item sequence each run
+
+# Defaults of the PLC library&#x27;s configuration structure tTransportSimulatorPef
+[pef]
+anim_period_min_ms = [15, 15, 15, 15, 15]   # ms per animation tick at full speed (YR = 32767)
+anim_period_max_ms = [80, 80, 80, 80, 80]   # ms per animation tick at minimum speed (YR = 0)
+animation_ticks    = 1       # ticks added per animation tick (1..10)
+ticks_per_item     = 60      # item size in ticks
+item_spacing_ticks = 30      # extra gap needed before the next item may enter T1
+motor_start_delay_ms = 100
+motor_stop_delay_ms  = 0
+ejector_extend_ms    = 200
+ejector_retract_ms   = 200
+ejector_delay_from_high_ms = 1000   # wait before retracting
+ejector_delay_from_low_ms  = 100    # wait before extending
+ejector_travel_to_end = true        # a started stroke is completed even if the command is removed
+
+# Item feed (UI values override these while running)
+[feed]
+sequence     = &quot;&quot;         # e.g. &quot;1,2,3,4,5&quot; = fixed repeating sequence; empty = random types
+rate_per_min = 0          # 0 = feed as fast as there is room on T1
+
+# Random faults for testing the PLC&#x27;s error handling (all off by default; UI values override)
+[faults]
+ejector_jam_probability = 0.0    # per ejector stroke, 0..1
+ejector_jam_s           = 3.0
+sensor_dropouts_per_min = 0.0    # while a sensor is active
+sensor_dropout_s        = 0.4
+conveyor_trips_per_min  = 0.0    # per conveyor; a trip lasts until the PLC drops and sets its start command again
+
+# Layout in item slots (slot n starts at (n-1)*ticks_per_item; positions refer to the item&#x27;s centre)
+[layout]
+t1_offload_slot = 19      # item leaves T1 into store 1 after 19 slots
+t1_max_items    = 21
+side_slots      = 5       # T2..T5 length in slots
+detector_slot   = 2
+ejector_slots   = [7, 10, 13, 16]
+
+[visual]
+host         = &quot;127.0.0.1&quot;   # where Godot listens for state (UDP)
+port         = 9874
+command_port = 9875          # where the simulator listens for Godot&#x27;s UI commands
+enabled      = true
+tick_m       = 0.0041667     # metres per tick for the 3D view (60 ticks = 0.25 m item)
+</code></pre></details>
+<details><summary>Tags of this simulation (46)</summary><p><b>Namespace ns=2</b> (<code>urn:plcdemo:simulation</code>), folder <code>Simulations/Transport</code>, string node ids = tag names.</p>
+<h5>PLC → simulation (the PLC writes) - 18 tags</h5><table><thead><tr><th>Tag</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>T_YH11</code></td><td>Boolean</td><td>Start transport 1 motor</td></tr><tr><td><code>T_YH12</code></td><td>Boolean</td><td>Start transport 2 motor</td></tr><tr><td><code>T_YH13</code></td><td>Boolean</td><td>Start transport 3 motor</td></tr><tr><td><code>T_YH14</code></td><td>Boolean</td><td>Start transport 4 motor</td></tr><tr><td><code>T_YH15</code></td><td>Boolean</td><td>Start transport 5 motor</td></tr><tr><td><code>T_YH21</code></td><td>Boolean</td><td>Extend piston ejector 1</td></tr><tr><td><code>T_YL21</code></td><td>Boolean</td><td>Retract piston ejector 1</td></tr><tr><td><code>T_YH22</code></td><td>Boolean</td><td>Extend piston ejector 2</td></tr><tr><td><code>T_YL22</code></td><td>Boolean</td><td>Retract piston ejector 2</td></tr><tr><td><code>T_YH23</code></td><td>Boolean</td><td>Extend piston ejector 3</td></tr><tr><td><code>T_YL23</code></td><td>Boolean</td><td>Retract piston ejector 3</td></tr><tr><td><code>T_YH24</code></td><td>Boolean</td><td>Extend piston ejector 4</td></tr><tr><td><code>T_YL24</code></td><td>Boolean</td><td>Retract piston ejector 4</td></tr><tr><td><code>T_YR11</code></td><td>Int16</td><td>Motor speed transport 1 (0-32767)</td></tr><tr><td><code>T_YR12</code></td><td>Int16</td><td>Motor speed transport 2 (0-32767)</td></tr><tr><td><code>T_YR13</code></td><td>Int16</td><td>Motor speed transport 3 (0-32767)</td></tr><tr><td><code>T_YR14</code></td><td>Int16</td><td>Motor speed transport 4 (0-32767)</td></tr><tr><td><code>T_YR15</code></td><td>Int16</td><td>Motor speed transport 5 (0-32767)</td></tr></tbody></table>
+<h5>Simulation → PLC (the PLC reads) - 28 tags</h5><table><thead><tr><th>Tag</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>T_XGH11</code></td><td>Boolean</td><td>Transport 1 motor running</td></tr><tr><td><code>T_XGH12</code></td><td>Boolean</td><td>Transport 2 motor running</td></tr><tr><td><code>T_XGH13</code></td><td>Boolean</td><td>Transport 3 motor running</td></tr><tr><td><code>T_XGH14</code></td><td>Boolean</td><td>Transport 4 motor running</td></tr><tr><td><code>T_XGH15</code></td><td>Boolean</td><td>Transport 5 motor running</td></tr><tr><td><code>T_XGH21</code></td><td>Boolean</td><td>Piston ejector 1 extended</td></tr><tr><td><code>T_XGL21</code></td><td>Boolean</td><td>Piston ejector 1 retracted</td></tr><tr><td><code>T_XGH22</code></td><td>Boolean</td><td>Piston ejector 2 extended</td></tr><tr><td><code>T_XGL22</code></td><td>Boolean</td><td>Piston ejector 2 retracted</td></tr><tr><td><code>T_XGH23</code></td><td>Boolean</td><td>Piston ejector 3 extended</td></tr><tr><td><code>T_XGL23</code></td><td>Boolean</td><td>Piston ejector 3 retracted</td></tr><tr><td><code>T_XGH24</code></td><td>Boolean</td><td>Piston ejector 4 extended</td></tr><tr><td><code>T_XGL24</code></td><td>Boolean</td><td>Piston ejector 4 retracted</td></tr><tr><td><code>T_XCQ01</code></td><td>Boolean</td><td>Detector 1 active</td></tr><tr><td><code>T_XCQ02</code></td><td>Boolean</td><td>Detector 2 active</td></tr><tr><td><code>T_XCQ03</code></td><td>Boolean</td><td>Detector 3 active</td></tr><tr><td><code>T_XCQ04</code></td><td>Boolean</td><td>Detector 4 active</td></tr><tr><td><code>T_XCQ11</code></td><td>Boolean</td><td>Item in front of ejector 1</td></tr><tr><td><code>T_XCQ12</code></td><td>Boolean</td><td>Item in front of ejector 2</td></tr><tr><td><code>T_XCQ13</code></td><td>Boolean</td><td>Item in front of ejector 3</td></tr><tr><td><code>T_XCQ14</code></td><td>Boolean</td><td>Item in front of ejector 4</td></tr><tr><td><code>T_BQ01</code></td><td>Boolean</td><td>Item in store 1</td></tr><tr><td><code>T_BQ02</code></td><td>Boolean</td><td>Item in store 2</td></tr><tr><td><code>T_BQ03</code></td><td>Boolean</td><td>Item in store 3</td></tr><tr><td><code>T_BQ04</code></td><td>Boolean</td><td>Item in store 4</td></tr><tr><td><code>T_BQ05</code></td><td>Boolean</td><td>Item in store 5</td></tr><tr><td><code>T_XCQ</code></td><td>UInt32</td><td>Item identification</td></tr><tr><td><code>T_X11</code></td><td>Int16</td><td>Transport 1 velocity</td></tr></tbody></table></details>
+
+
+<h3 id="sim-level">Level process <span style="color:var(--muted);font-weight:400">(level-sim)</span></h3>
+<p>Open-top vessel: valve with dead time, 2nd-order block and accumulator (order 3), level switches LSL / LSH / LSHH.</p>
+<p>Exercise topic: On/off then PI control of a SISO process of order &gt;= 3. UDP ports <code>9876</code> (state to Godot) and <code>9877</code> (UI values back). Mock PLC: on/off controller on the level switches, or PI controller.</p>
+<h4>Tab “Process”</h4>
+<h5>Process (valve -&gt; delay -&gt; [lag] -&gt; 2nd order -&gt; integrator)</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Dead time [s]</td><td>number</td><td>0.0 .. 60.0</td><td>0.1</td></tr><tr><td>Actuator lag [s] (0 = off, order 3)</td><td>number</td><td>0.0 .. 60.0</td><td>0.1</td></tr><tr><td>2nd order: frequency [Hz]</td><td>number</td><td>0.005 .. 5.0</td><td>0.01</td></tr><tr><td>2nd order: damping</td><td>number</td><td>0.01 .. 5.0</td><td>0.01</td></tr><tr><td>2nd order: gain</td><td>number</td><td>-10.0 .. 10.0</td><td>0.05</td></tr><tr><td>Accumulator reinforcement [1/s]</td><td>number</td><td>0.0 .. 5.0</td><td>0.01</td></tr><tr><td>Outlet valve (load) [%]</td><td>number</td><td>0.0 .. 100.0</td><td>1.0</td></tr></tbody></table>
+<h4>Tab “Test signals”</h4>
+<h5>Test signals (gain in %, 0 = off)</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>System oscillation: freq [Hz]</td><td>number</td><td>0.0 .. 5.0</td><td>0.01</td></tr><tr><td>gain [%]</td><td>number</td><td>0.0 .. 100.0</td><td>0.5</td></tr><tr><td>Random oscillation: freq [Hz]</td><td>number</td><td>0.0 .. 5.0</td><td>0.01</td></tr><tr><td>gain [%]</td><td>number</td><td>0.0 .. 100.0</td><td>0.5</td></tr><tr><td>Random consumption: rate [Hz]</td><td>number</td><td>0.0 .. 20.0</td><td>0.05</td></tr><tr><td>gain [%]</td><td>number</td><td>0.0 .. 100.0</td><td>0.5</td></tr><tr><td>Measurement noise: rate [Hz]</td><td>number</td><td>0.0 .. 50.0</td><td>0.5</td></tr><tr><td>gain [%]</td><td>number</td><td>0.0 .. 50.0</td><td>0.1</td></tr></tbody></table>
+<h4>Tab “Switches / Manual”</h4>
+<h5>Level switches</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>T_LSH10 high mark [%]</td><td>number</td><td>0.0 .. 100.0</td><td>1.0</td></tr><tr><td>T_LSHH10 high-high mark [%]</td><td>number</td><td>0.0 .. 100.0</td><td>1.0</td></tr><tr><td>T_LSL10 low mark [%]</td><td>number</td><td>0.0 .. 100.0</td><td>1.0</td></tr><tr><td>Hysteresis [%]</td><td>number</td><td>0.0 .. 50.0</td><td>0.5</td></tr><tr><td>T_LSL10 true while level ABOVE the low mark</td><td>checkbox</td><td></td><td></td></tr></tbody></table>
+<h5>Manual valve (overrides the PLC, also without PLC)</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Manual valve override</td><td>checkbox</td><td></td><td></td></tr><tr><td>Manual valve [%]</td><td>number</td><td>0.0 .. 100.0</td><td>1.0</td></tr></tbody></table>
+<h4>Tab “Actions / Scope”</h4>
+<h5>Actions</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Level [%]</td><td>number</td><td>0.0 .. 100.0</td><td>1.0</td></tr><tr><td>Set level</td><td>button</td><td></td><td></td></tr><tr><td>Consumption pulse [%]</td><td>number</td><td>-100.0 .. 100.0</td><td>1.0</td></tr><tr><td>duration [s]</td><td>number</td><td>0.1 .. 600.0</td><td>0.5</td></tr><tr><td>Apply pulse</td><td>button</td><td></td><td></td></tr></tbody></table>
+<h5>Scope</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Setpoint line [%]</td><td>number</td><td>0.0 .. 100.0</td><td>1.0</td></tr></tbody></table>
+<details><summary>Configuration file <code>level-sim/config/level.toml</code> (start-up defaults; restart the simulation after changing it)</summary><pre><code># Level process simulator (vessel with inlet valve, dead time, 2nd-order block and accumulator; SISO, order &gt;= 3)
+#
+# The simulator is the OPC UA *server*; the PLC connects as a client (CODESYS Data Source Manager).
+# Only four IOs are exposed; all process parameters and test signals are set in the Godot UI.
+
+[opcua]
+# mode = &quot;hub&quot;: all simulations share ONE OPC UA server (plc-hub, port 4840, all tags in ns=2), started automatically by the
+# first simulation.  mode = &quot;standalone&quot;: this simulation runs its own server on `endpoint` (used by the tests / development).
+mode          = &quot;hub&quot;
+endpoint      = &quot;opc.tcp://0.0.0.0:4843&quot;
+namespace_uri = &quot;urn:levelsim:simulation&quot;
+publishing_interval_cap_ms = 20      # serves slow PLC clients faster; 0 = off (see ballplate-sim README)
+# username = &quot;plc&quot;
+# password = &quot;change-me&quot;
+
+[sim]
+cycle_ms = 10
+seed = 0                             # random test signals: 0 = different every start, else repeatable
+
+[scaling]
+raw_full = 32000                     # T_FCV10 / T_LT10 raw value for 100 %
+
+# Defaults for values that can be changed live in the Godot UI
+[process]
+start_level   = 40.0   # %
+delay_s       = 1.5    # dead time valve -&gt; flow
+actuator_lag_s = 0.0   # 0 = off (order 3); &gt; 0 adds a first-order valve actuator (order 4)
+fn_hz         = 0.15   # 2nd-order block natural frequency
+zeta          = 0.3    # damping
+gain          = 1.0    # static gain of the 2nd-order block
+k_acc         = 0.1    # accumulator reinforcement [1/s]: dh/dt = k_acc * (inflow - outflow)
+outlet_pct    = 30.0   # outlet valve (load) opening
+h_high        = 80.0   # T_LSH10 reached above this level
+h_highhigh    = 95.0   # T_LSHH10 reached above this level
+h_low         = 20.0   # T_LSL10 reached below this level
+hysteresis    = 2.0
+lsl_inverted  = false  # true: T_LSL10 is true while the level is ABOVE the low mark
+
+[visual]
+host         = &quot;127.0.0.1&quot;   # where Godot listens for state (UDP)
+port         = 9876
+command_port = 9877          # where the simulator listens for Godot&#x27;s UI commands
+enabled      = true
+</code></pre></details>
+<details><summary>Tags of this simulation (5)</summary><p><b>Namespace ns=2</b> (<code>urn:plcdemo:simulation</code>), folder <code>Simulations/Level</code>, string node ids = tag names.</p>
+<h5>PLC → simulation (the PLC writes) - 1 tags</h5><table><thead><tr><th>Tag</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>T_FCV10</code></td><td>Int16</td><td>Vessel system input: inlet valve command</td></tr></tbody></table>
+<h5>Simulation → PLC (the PLC reads) - 4 tags</h5><table><thead><tr><th>Tag</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>T_LT10</code></td><td>Int16</td><td>Vessel system output: level transmitter</td></tr><tr><td><code>T_LSH10</code></td><td>Boolean</td><td>Vessel high level switch</td></tr><tr><td><code>T_LSL10</code></td><td>Boolean</td><td>Vessel low level switch</td></tr><tr><td><code>T_LSHH10</code></td><td>Boolean</td><td>Vessel high-high level switch</td></tr></tbody></table></details>
+
+
+<h3 id="sim-intersection">Traffic intersection <span style="color:var(--muted);font-weight:400">(intersection-sim)</span></h3>
+<p>Two crossing roads with vehicles, pedestrians, push buttons, detectors, lamp feedback and collisions.</p>
+<p>Exercise topic: Sequential control of traffic lights. UDP ports <code>9878</code> (state to Godot) and <code>9879</code> (UI values back). Mock PLC: fixed-time two-phase signals with pedestrian requests.</p>
+<h4>Tab “Traffic”</h4>
+<h5>Traffic</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Vehicles on</td><td>checkbox</td><td></td><td></td></tr><tr><td>From west (dir 1) [veh/min]</td><td>number</td><td>0.0 .. 120.0</td><td>1.0</td></tr><tr><td>From east (dir 1) [veh/min]</td><td>number</td><td>0.0 .. 120.0</td><td>1.0</td></tr><tr><td>From north (dir 2) [veh/min]</td><td>number</td><td>0.0 .. 120.0</td><td>1.0</td></tr><tr><td>From south (dir 2) [veh/min]</td><td>number</td><td>0.0 .. 120.0</td><td>1.0</td></tr><tr><td>Desired speed [m/s]</td><td>number</td><td>2.0 .. 30.0</td><td>0.5</td></tr><tr><td>Signal runners [% of vehicles]</td><td>number</td><td>0.0 .. 100.0</td><td>1.0</td></tr><tr><td>Pedestrians group 1 [per min]</td><td>number</td><td>0.0 .. 120.0</td><td>1.0</td></tr><tr><td>Pedestrians group 2 [per min]</td><td>number</td><td>0.0 .. 120.0</td><td>1.0</td></tr><tr><td>Pedestrian speed [m/s]</td><td>number</td><td>0.3 .. 3.0</td><td>0.1</td></tr><tr><td>Random seed</td><td>number</td><td>1.0 .. 99999.0</td><td>1.0</td></tr><tr><td>Restart random traffic with this seed</td><td>button</td><td></td><td></td></tr></tbody></table>
+<h4>Tab “Hardware / Score”</h4>
+<h5>Hardware fault I_XF</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Force I_XF (any broken lamp sets it too)</td><td>checkbox</td><td></td><td></td></tr></tbody></table>
+<h5>Collisions and scoreboard</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Clear collision (remove crashed vehicles)</td><td>button</td><td></td><td></td></tr><tr><td>Reset scoreboard</td><td>button</td><td></td><td></td></tr></tbody></table>
+<h4>Tab “Lamps”</h4>
+<h5>Broken lamps (feedback reads false, drivers see a dark lamp)</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Lamp I_X‹name› broken</td><td>checkbox</td><td></td><td></td></tr></tbody></table>
+<h4>Tab “Detectors / Buttons”</h4>
+<h5>Vehicle detectors</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>I_‹name› dead (always false)</td><td>checkbox</td><td></td><td></td></tr><tr><td>I_‹name› stuck (always true)</td><td>checkbox</td><td></td><td></td></tr></tbody></table>
+<h5>Pedestrian push buttons</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>I_XPD1 stuck pressed</td><td>checkbox</td><td></td><td></td></tr><tr><td>I_XPD2 stuck pressed</td><td>checkbox</td><td></td><td></td></tr></tbody></table>
+<details><summary>Configuration file <code>intersection-sim/config/intersection.toml</code> (start-up defaults; restart the simulation after changing it)</summary><pre><code># Traffic intersection simulator (two crossing roads, vehicles and pedestrians; PLC controls the signals)
+#
+# The simulator is the OPC UA *server*; the PLC connects as a client (CODESYS Data Source Manager).
+# Only the 29 Bool IOs are exposed; traffic and fault settings are set in the Godot UI.
+
+[opcua]
+# mode = &quot;hub&quot;: all simulations share ONE OPC UA server (plc-hub, port 4840, all tags in ns=2), started automatically by the
+# first simulation.  mode = &quot;standalone&quot;: this simulation runs its own server on `endpoint` (used by the tests / development).
+mode          = &quot;hub&quot;
+endpoint      = &quot;opc.tcp://0.0.0.0:4844&quot;
+namespace_uri = &quot;urn:intersectionsim:simulation&quot;
+publishing_interval_cap_ms = 20      # serves slow PLC clients faster; 0 = off (see ballplate-sim README)
+# username = &quot;plc&quot;
+# password = &quot;change-me&quot;
+
+[sim]
+cycle_ms = 10
+seed = 0                             # random traffic: 0 = different every start, else repeatable
+
+# Defaults for values that can be changed live in the Godot UI
+[traffic]
+rate_w = 6.0           # vehicles per minute from the west arm (drives east)
+rate_e = 6.0
+rate_n = 6.0
+rate_s = 6.0
+v0 = 10.0              # desired speed m/s
+runner_prob = 0.0      # share of vehicles that ignore the signal
+ped_rate_1 = 4.0       # pedestrians per minute, group 1 (walk along direction 1, over the north/south crosswalks)
+ped_rate_2 = 4.0
+ped_speed = 1.3
+
+[visual]
+host         = &quot;127.0.0.1&quot;   # where Godot listens for state (UDP)
+port         = 9878
+command_port = 9879          # where the simulator listens for Godot&#x27;s UI commands
+enabled      = true
+</code></pre></details>
+<details><summary>Tags of this simulation (29)</summary><p><b>Namespace ns=2</b> (<code>urn:plcdemo:simulation</code>), folder <code>Simulations/Intersection</code>, string node ids = tag names.</p>
+<h5>PLC → simulation (the PLC writes) - 12 tags</h5><table><thead><tr><th>Tag</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>I_YTL1R</code></td><td>Boolean</td><td>Red traffic light direction 1</td></tr><tr><td><code>I_YTL1Y</code></td><td>Boolean</td><td>Yellow traffic light direction 1</td></tr><tr><td><code>I_YTL1G</code></td><td>Boolean</td><td>Green traffic light direction 1</td></tr><tr><td><code>I_YTL2R</code></td><td>Boolean</td><td>Red traffic light direction 2</td></tr><tr><td><code>I_YTL2Y</code></td><td>Boolean</td><td>Yellow traffic light direction 2</td></tr><tr><td><code>I_YTL2G</code></td><td>Boolean</td><td>Green traffic light direction 2</td></tr><tr><td><code>I_YPL1R</code></td><td>Boolean</td><td>Red pedestrian light direction 1</td></tr><tr><td><code>I_YPL1G</code></td><td>Boolean</td><td>Green pedestrian light direction 1</td></tr><tr><td><code>I_YPL2R</code></td><td>Boolean</td><td>Red pedestrian light direction 2</td></tr><tr><td><code>I_YPL2G</code></td><td>Boolean</td><td>Green pedestrian light direction 2</td></tr><tr><td><code>I_YPD1A</code></td><td>Boolean</td><td>Pedestrian request acknowledged, direction 1</td></tr><tr><td><code>I_YPD2A</code></td><td>Boolean</td><td>Pedestrian request acknowledged, direction 2</td></tr></tbody></table>
+<h5>Simulation → PLC (the PLC reads) - 17 tags</h5><table><thead><tr><th>Tag</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>I_XTL1R</code></td><td>Boolean</td><td>Red traffic light direction 1 feedback (lamp lit)</td></tr><tr><td><code>I_XTL1Y</code></td><td>Boolean</td><td>Yellow traffic light direction 1 feedback (lamp lit)</td></tr><tr><td><code>I_XTL1G</code></td><td>Boolean</td><td>Green traffic light direction 1 feedback (lamp lit)</td></tr><tr><td><code>I_XTL2R</code></td><td>Boolean</td><td>Red traffic light direction 2 feedback (lamp lit)</td></tr><tr><td><code>I_XTL2Y</code></td><td>Boolean</td><td>Yellow traffic light direction 2 feedback (lamp lit)</td></tr><tr><td><code>I_XTL2G</code></td><td>Boolean</td><td>Green traffic light direction 2 feedback (lamp lit)</td></tr><tr><td><code>I_XPL1R</code></td><td>Boolean</td><td>Red pedestrian light direction 1 feedback (lamp lit)</td></tr><tr><td><code>I_XPL1G</code></td><td>Boolean</td><td>Green pedestrian light direction 1 feedback (lamp lit)</td></tr><tr><td><code>I_XPL2R</code></td><td>Boolean</td><td>Red pedestrian light direction 2 feedback (lamp lit)</td></tr><tr><td><code>I_XPL2G</code></td><td>Boolean</td><td>Green pedestrian light direction 2 feedback (lamp lit)</td></tr><tr><td><code>I_XTD11</code></td><td>Boolean</td><td>Traffic detector 1 direction 1 active</td></tr><tr><td><code>I_XTD12</code></td><td>Boolean</td><td>Traffic detector 2 direction 1 active</td></tr><tr><td><code>I_XTD21</code></td><td>Boolean</td><td>Traffic detector 1 direction 2 active</td></tr><tr><td><code>I_XTD22</code></td><td>Boolean</td><td>Traffic detector 2 direction 2 active</td></tr><tr><td><code>I_XPD1</code></td><td>Boolean</td><td>Pedestrian push button direction 1</td></tr><tr><td><code>I_XPD2</code></td><td>Boolean</td><td>Pedestrian push button direction 2</td></tr><tr><td><code>I_XF</code></td><td>Boolean</td><td>Intersection fault (hardware error of the traffic light system, e.g. broken lamp)</td></tr></tbody></table></details>
+
+
+<h3 id="sim-jacket">Jacketed tank (MPC) <span style="color:var(--muted);font-weight:400">(jacket-sim)</span></h3>
+<p>Heated tank with a jacket, level and temperature (MIMO state-space model, sample time 1 s).</p>
+<p>Exercise topic: Model predictive control with two inputs / two outputs. UDP ports <code>9880</code> (state to Godot) and <code>9881</code> (UI values back). Mock PLC: two PI loops: temperature -&gt; heater, level -&gt; inflow.</p>
+<h4>Tab “Plant / Manual”</h4>
+<h5>Plant</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Sample time PTSDT [s]</td><td>number</td><td>0.05 .. 60.0</td><td>0.05</td></tr><tr><td>Hold the plant (freeze the states)</td><td>checkbox</td><td></td><td></td></tr></tbody></table>
+<h5>Disturbances (inputs XD01 / XD02 of the model)</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>d1 heating disturbance</td><td>number</td><td>-200.0 .. 200.0</td><td>0.5</td></tr><tr><td>d2 level disturbance (+ drains)</td><td>number</td><td>-20.0 .. 20.0</td><td>0.01</td></tr><tr><td>d2 pulse amount</td><td>number</td><td>-20.0 .. 20.0</td><td>0.01</td></tr><tr><td>duration [s]</td><td>number</td><td>0.1 .. 600.0</td><td>0.5</td></tr><tr><td>Apply d2 pulse</td><td>button</td><td></td><td></td></tr></tbody></table>
+<h5>Manual control (overrides the PLC, e.g. open-loop step tests)</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Manual override</td><td>checkbox</td><td></td><td></td></tr><tr><td>Heater [%]</td><td>number</td><td>0.0 .. 100.0</td><td>0.5</td></tr><tr><td>Inflow [0..1]</td><td>number</td><td>0.0 .. 1.0</td><td>0.005</td></tr></tbody></table>
+<h4>Tab “Measurement / Faults”</h4>
+<h5>Measurement (test aids)</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Temperature noise +- [degC]</td><td>number</td><td>0.0 .. 20.0</td><td>0.05</td></tr><tr><td>Level noise +- [m]</td><td>number</td><td>0.0 .. 0.5</td><td>0.001</td></tr><tr><td>Temperature offset [degC]</td><td>number</td><td>-50.0 .. 50.0</td><td>0.1</td></tr><tr><td>Level offset [m]</td><td>number</td><td>-0.5 .. 0.5</td><td>0.005</td></tr><tr><td>Freeze the measured values</td><td>checkbox</td><td></td><td></td></tr><tr><td>Actuator dead time [samples]</td><td>number</td><td>0.0 .. 60.0</td><td>1.0</td></tr></tbody></table>
+<h5>Faults / plant-model mismatch</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Heater limit [%]</td><td>number</td><td>0.0 .. 100.0</td><td>1.0</td></tr><tr><td>Heater gain factor</td><td>number</td><td>0.0 .. 5.0</td><td>0.05</td></tr><tr><td>Inflow gain factor</td><td>number</td><td>0.0 .. 5.0</td><td>0.05</td></tr><tr><td>Plant speed factor (decay rates)</td><td>number</td><td>0.0 .. 3.0</td><td>0.05</td></tr></tbody></table>
+<h4>Tab “State / Scope”</h4>
+<h5>State</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Reset to the initial state (70 degC, 0.5 m)</td><td>button</td><td></td><td></td></tr><tr><td>Set temperature [degC]</td><td>number</td><td>2.0 .. 120.0</td><td>0.5</td></tr><tr><td>Set level [m]</td><td>number</td><td>0.0 .. 0.9</td><td>0.01</td></tr><tr><td>Set state</td><td>button</td><td></td><td></td></tr></tbody></table>
+<h5>Scope</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Temperature setpoint line [degC]</td><td>number</td><td>20.0 .. 120.0</td><td>0.5</td></tr><tr><td>Level setpoint line [m]</td><td>number</td><td>0.1 .. 0.9</td><td>0.01</td></tr></tbody></table>
+<details><summary>Configuration file <code>jacket-sim/config/jacket.toml</code> (start-up defaults; restart the simulation after changing it)</summary><pre><code># Heated jacketed water tank (MIMO state-space model, level and temperature) for MPC experiments
+#
+# [opcua] mode &quot;hub&quot;: all simulations share ONE OPC UA server (plc-hub, port 4840, ns=2), started by the first simulation.
+# mode &quot;standalone&quot;: this simulation runs its own server on `endpoint` (tests / development).
+
+[opcua]
+mode          = &quot;hub&quot;
+endpoint      = &quot;opc.tcp://0.0.0.0:4845&quot;
+namespace_uri = &quot;urn:jacketsim:simulation&quot;
+publishing_interval_cap_ms = 20      # standalone mode only (the hub has its own setting)
+# username = &quot;plc&quot;
+# password = &quot;change-me&quot;
+
+[sim]
+cycle_ms = 10
+seed = 0                             # random measurement noise: 0 = different every start, else repeatable
+
+# Defaults for values that can be changed live in the Godot UI (CODESYS block names in comments)
+[model]
+sample_time_s = 1.0                  # PTSDT  the state-space model is stepped once per sample time (outputs hold in between)
+
+[visual]
+host         = &quot;127.0.0.1&quot;   # where Godot listens for state (UDP)
+port         = 9880
+command_port = 9881          # where the simulator listens for Godot&#x27;s UI commands
+enabled      = true
+</code></pre></details>
+<details><summary>Tags of this simulation (4)</summary><p><b>Namespace ns=2</b> (<code>urn:plcdemo:simulation</code>), folder <code>Simulations/JacketTank</code>, string node ids = tag names.</p>
+<h5>PLC → simulation (the PLC writes) - 2 tags</h5><table><thead><tr><th>Tag</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>M_YR01</code></td><td>Int16</td><td>Control value: heater power (0-32767 = 0-100 %)</td></tr><tr><td><code>M_YR02</code></td><td>Int16</td><td>Control value: level / inflow (0-32767 = 0-1.0)</td></tr></tbody></table>
+<h5>Simulation → PLC (the PLC reads) - 2 tags</h5><table><thead><tr><th>Tag</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>M_XG01</code></td><td>Int16</td><td>Process value: temperature (0-32767 = 20-120 degC)</td></tr><tr><td><code>M_XG02</code></td><td>Int16</td><td>Process value: level (0-32767 = 0.1-0.9 m)</td></tr></tbody></table></details>
+
+
+<h3 id="sim-robot">Robot cell <span style="color:var(--muted);font-weight:400">(robot-sim)</span></h3>
+<p>6-axis robot, store, work position with holder, conveyor with motor and a bin; the robot and the PLC exchange commands / states.</p>
+<p>Exercise topic: Handshake between a robot and a PLC, gripper / holder / motor control. UDP ports <code>9882</code> (state to Godot) and <code>9883</code> (UI values back). Mock PLC: PLC side of the cell (gripper, holder, transport motor).</p>
+<h4>Tab “Robot”</h4>
+<h5>Robot</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Rotation time [s]</td><td>number</td><td>1.0 .. 60.0</td><td>0.5</td></tr><tr><td>Extend / retract time [s]</td><td>number</td><td>1.0 .. 60.0</td><td>0.5</td></tr><tr><td>Processing time [s]</td><td>number</td><td>0.0 .. 600.0</td><td>0.5</td></tr><tr><td>BH01 on-time after gripper closed [s]</td><td>number</td><td>0.0 .. 30.0</td><td>0.05</td></tr><tr><td>BH02 on-time after rotating away [s]</td><td>number</td><td>0.0 .. 30.0</td><td>0.05</td></tr><tr><td>BH02: rotation margin from store [deg]</td><td>number</td><td>5.0 .. 80.0</td><td>1.0</td></tr><tr><td>Reset simulation</td><td>button</td><td></td><td></td></tr></tbody></table>
+<h4>Tab “Gripper”</h4>
+<h5>Gripper (R_YH01 / R_YL01)</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Action delay low [s]</td><td>number</td><td>0.0 .. 30.0</td><td>0.05</td></tr><tr><td>Transit delay high [s]</td><td>number</td><td>0.05 .. 60.0</td><td>0.05</td></tr><tr><td>Action delay high [s]</td><td>number</td><td>0.0 .. 30.0</td><td>0.05</td></tr><tr><td>Transit delay low [s]</td><td>number</td><td>0.05 .. 60.0</td><td>0.05</td></tr><tr><td>Safeguard High (FSH01)</td><td>checkbox</td><td></td><td></td></tr><tr><td>Safeguard Low (FSL01)</td><td>checkbox</td><td></td><td></td></tr><tr><td>Force feedbacks true (FH01)</td><td>checkbox</td><td></td><td></td></tr><tr><td>Force feedbacks false (FL01)</td><td>checkbox</td><td></td><td></td></tr></tbody></table>
+<h4>Tab “Holder”</h4>
+<h5>Holder (R_YH02 / R_YL02)</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Action delay low [s]</td><td>number</td><td>0.0 .. 30.0</td><td>0.05</td></tr><tr><td>Transit delay high [s]</td><td>number</td><td>0.05 .. 60.0</td><td>0.05</td></tr><tr><td>Action delay high [s]</td><td>number</td><td>0.0 .. 30.0</td><td>0.05</td></tr><tr><td>Transit delay low [s]</td><td>number</td><td>0.05 .. 60.0</td><td>0.05</td></tr><tr><td>Safeguard High (FSH02)</td><td>checkbox</td><td></td><td></td></tr><tr><td>Safeguard Low (FSL02)</td><td>checkbox</td><td></td><td></td></tr><tr><td>Force feedbacks true (FH02)</td><td>checkbox</td><td></td><td></td></tr><tr><td>Force feedbacks false (FL02)</td><td>checkbox</td><td></td><td></td></tr></tbody></table>
+<h4>Tab “Transport”</h4>
+<h5>Transport (R_YH11 / R_XGH11)</h5>
+<table class="ctl"><thead><tr><th>Control</th><th>Type</th><th>Range</th><th>Step</th></tr></thead><tbody><tr><td>Motor start delay [s]</td><td>number</td><td>0.0 .. 10.0</td><td>0.05</td></tr><tr><td>Motor stop delay [s]</td><td>number</td><td>0.0 .. 10.0</td><td>0.05</td></tr><tr><td>Animation trigger [s per tick]</td><td>number</td><td>0.005 .. 1.0</td><td>0.005</td></tr><tr><td>Ticks per item</td><td>number</td><td>10.0 .. 200.0</td><td>1.0</td></tr><tr><td>Item spacing [ticks]</td><td>number</td><td>0.0 .. 100.0</td><td>1.0</td></tr><tr><td>Force stop motor (FSL11)</td><td>checkbox</td><td></td><td></td></tr><tr><td>Clear transport</td><td>button</td><td></td><td></td></tr></tbody></table>
+<details><summary>Configuration file <code>robot-sim/config/robot.toml</code> (start-up defaults; restart the simulation after changing it)</summary><pre><code># Robot cell simulation: a robot that exchanges commands and states with the PLC (YR / XR); the PLC controls gripper, holder and transport motor
+#
+# [opcua] mode &quot;hub&quot;: all simulations share ONE OPC UA server (plc-hub, port 4840, ns=2), started by the first simulation.
+# mode &quot;standalone&quot;: this simulation runs its own server on `endpoint` (tests / development).
+
+[opcua]
+mode          = &quot;hub&quot;
+endpoint      = &quot;opc.tcp://0.0.0.0:4846&quot;
+namespace_uri = &quot;urn:robotsim:simulation&quot;
+publishing_interval_cap_ms = 20      # standalone mode only (the hub has its own setting)
+# username = &quot;plc&quot;
+# password = &quot;change-me&quot;
+
+[sim]
+cycle_ms = 10
+
+# Defaults of tRobotSimulatorPef, changeable live in the Godot UI
+[robot]
+rotation_time_s   = 4.0      # lrRobotRotationTime
+extend_time_s     = 4.0      # lrRobotExtendTime
+processing_time_s = 10.0     # lrProcessingTime
+bh01_hold_s       = 0.3      # BH01 stays on this long after the gripper has closed at the pickup position
+bh02_hold_s       = 0.3      # BH02 stays on this long after the robot has rotated away from the pickup position
+store_clear_deg   = 30.0     # BH02 goes high when the arm has rotated this far from the store with the item gripped
+
+[visual]
+host         = &quot;127.0.0.1&quot;   # where Godot listens for state (UDP)
+port         = 9882
+command_port = 9883          # where the simulator listens for Godot&#x27;s UI commands
+enabled      = true
+</code></pre></details>
+<details><summary>Tags of this simulation (16)</summary><p><b>Namespace ns=2</b> (<code>urn:plcdemo:simulation</code>), folder <code>Simulations/Robot</code>, string node ids = tag names.</p>
+<h5>PLC → simulation (the PLC writes) - 7 tags</h5><table><thead><tr><th>Tag</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>R_YH11</code></td><td>Boolean</td><td>Transport to High (motor start)</td></tr><tr><td><code>R_YH01</code></td><td>Boolean</td><td>Gripper switch to High</td></tr><tr><td><code>R_YL01</code></td><td>Boolean</td><td>Gripper switch to Low</td></tr><tr><td><code>R_YH02</code></td><td>Boolean</td><td>Holder switch to High</td></tr><tr><td><code>R_YL02</code></td><td>Boolean</td><td>Holder switch to Low</td></tr><tr><td><code>R_YR</code></td><td>Int16</td><td>PLC to robot interface - commands/states</td></tr><tr><td><code>R_YG</code></td><td>Int16</td><td>PLC to robot interface - FSM state</td></tr></tbody></table>
+<h5>Simulation → PLC (the PLC reads) - 9 tags</h5><table><thead><tr><th>Tag</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>R_XGH11</code></td><td>Boolean</td><td>Transport High state (motor running)</td></tr><tr><td><code>R_XGH01</code></td><td>Boolean</td><td>Gripper High state</td></tr><tr><td><code>R_XGL01</code></td><td>Boolean</td><td>Gripper Low state</td></tr><tr><td><code>R_XGH02</code></td><td>Boolean</td><td>Holder High state</td></tr><tr><td><code>R_XGL02</code></td><td>Boolean</td><td>Holder Low state</td></tr><tr><td><code>R_BH01</code></td><td>Boolean</td><td>Robot has gripped the item</td></tr><tr><td><code>R_BH02</code></td><td>Boolean</td><td>Robot has cleared the item store</td></tr><tr><td><code>R_XR</code></td><td>Int16</td><td>Robot to PLC interface - commands/states</td></tr><tr><td><code>R_XG</code></td><td>Int16</td><td>Robot to PLC interface - FSM state</td></tr></tbody></table></details>
+
+
+<h2 id="hubdiag">Appendix: hub diagnostics</h2>
+<p>Namespace <code>urn:plcdemo:hub</code> (ns=3): <code>Hub/PlcClients</code> (number of PLC / non-simulation OPC UA sessions), <code>Hub/&lt;sim&gt;/Alive</code> and <code>Hub/&lt;sim&gt;/Heartbeat</code> per simulation. <code>python -m plchub.status</code> (with <code>PYTHONPATH=plc-hub</code>) prints them. A simulation without heartbeat for 1 s counts as dead and its simulation → PLC tags show the default value with bad quality (<code>BadNoCommunication</code>).</p>
+<p style="color:var(--muted);font-size:13px">Generated by <code>docs/tools/build_docs.py</code> from the repository (tag tables from <code>plc-hub/plchub/manifest.py</code>, panel controls from the <code>godot/main.gd</code> files, defaults from the <code>config/*.toml</code> files). Regenerate after changes.</p>
+</main></body></html>
