@@ -400,14 +400,9 @@ func _build(g: Dictionary) -> void:
 		belt_info.append({"len": side_len, "along": Vector3.BACK, "origin": Vector3(x, -0.005, z0), "pitch": 0.25})
 		# ejector: fixed cylinder housing on the -Z side, moving rod + pusher plate
 		var cyl := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.07
-		cm.bottom_radius = 0.07
-		cm.height = 0.5
-		cyl.mesh = cm
+		cyl.mesh = _rcyl_mesh(0.07, 0.5, 0.02)             # rounded ends, axis along Z
 		cyl.material_override = _mat(Color(0.3, 0.4, 0.6), 0.4)
 		cyl.position = Vector3(x, 0.08, -BELT_W / 2.0 - 0.25)
-		cyl.rotation_degrees = Vector3(90, 0, 0)
 		world.add_child(cyl)
 		# piston: round rod (cylinder along Z) with the pusher plate at its front end, same metal colour
 		var rod := Node3D.new()
@@ -435,12 +430,12 @@ func _build(g: Dictionary) -> void:
 		var bx := x - 0.14
 		# post (top flush with the top of the arm) and the arm along Z: back end flush with the post's back face,
 		# front end flush with the arm along X
-		var z_back := -BELT_W / 2.0 - 0.04 - 0.015
-		var z_front := 0.015
-		_box(Vector3(0.03, 0.335, 0.03), Vector3(bx, 0.1575, -BELT_W / 2.0 - 0.04), frame_mat)
-		_box(Vector3(0.03, 0.03, z_front - z_back), Vector3(bx, 0.31, (z_back + z_front) / 2.0), frame_mat)
-		_box(Vector3(0.14 + 0.03, 0.03, 0.03), Vector3(x - 0.07, 0.31, 0.0), frame_mat)
-		var lamp := _box(Vector3(0.08, 0.05, 0.08), Vector3(x, 0.27, 0.0), _mat(METAL, 0.5))
+		var z_back := -BELT_W / 2.0 - 0.04 - 0.0125
+		var z_front := 0.0125
+		_box(Vector3(0.025, 0.3325, 0.025), Vector3(bx, 0.15625, -BELT_W / 2.0 - 0.04), frame_mat)
+		_box(Vector3(0.025, 0.025, z_front - z_back), Vector3(bx, 0.31, (z_back + z_front) / 2.0), frame_mat)
+		_box(Vector3(0.14 + 0.025, 0.025, 0.025), Vector3(x - 0.07, 0.31, 0.0), frame_mat)
+		var lamp := _box(Vector3(0.05, 0.04, 0.05), Vector3(x, 0.2775, 0.0), _mat(METAL, 0.5))   # same size as the gate detector
 		front_lamps.append(lamp)
 		# store bin below the end of the side conveyor
 		end_pos.append(Vector3(x, ITEM_H / 2.0, z0 + side_len))
@@ -484,10 +479,10 @@ func _build(g: Dictionary) -> void:
 	_box(Vector3(0.025, 0.025, BELT_W + 0.105), Vector3(dx, 0.1975, 0), frame_mat)
 	det_lamp = _box(Vector3(0.05, 0.04, 0.05), Vector3(dx, 0.23, 0), _mat(METAL, 0.5))
 	# motors (one per conveyor): cylinders at the side of each belt's start; colour = running
-	motor_lamps.append(_add_motor(Vector3(0.2, 0.08, -BELT_W / 2.0 - 0.14), Vector3.BACK))
-	_add_motor_leds(Vector3(0.2, 0.08, -BELT_W / 2.0 - 0.14), Vector3.BACK, "T1")
+	motor_lamps.append(_add_motor(Vector3(0.2, 0.0, -BELT_W / 2.0 - 0.14), Vector3.BACK))
+	_add_motor_leds(Vector3(0.2, 0.0, -BELT_W / 2.0 - 0.14), Vector3.BACK, "T1")
 	for k in 4:
-		var mp := Vector3(float(ej[k]) * tm + BELT_W / 2.0 + 0.14, 0.08, BELT_W / 2.0 + 0.2)
+		var mp := Vector3(float(ej[k]) * tm + BELT_W / 2.0 + 0.14, 0.0, BELT_W / 2.0 + 0.2)
 		motor_lamps.append(_add_motor(mp, Vector3.LEFT))
 		_add_motor_leds(mp, Vector3.RIGHT, "T%d" % (k + 2))
 	# belt stripes (move with the belt speed)
