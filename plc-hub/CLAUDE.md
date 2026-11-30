@@ -20,3 +20,4 @@ Shared hub package (not copied into each simulation).
   is not applied by the Data Source Manager) and the Data Source Manager shows an indication that the data is not current - accepted by the user.
 - Tests: `python -m pytest -q` in `plc-hub` (9 pass).  Never put passwords/tokens in the repo.
 - All seven at once (user request): `../run-all.sh` (repo root) starts every sim's `run.sh --no-mock` (real PLC) 2 s apart, one log each in `../logs/run-all-<sim>.log`; `--tile` arranges the seven Godot windows in a 4 x 2 grid (Godot `--windowed --resolution --position` via the sims' `GODOT_ARGS` env var in run.sh), `--only a,b`, `--mock`, `--no-godot`.  `../install_desktop_launcher.sh [--tile]` makes one desktop shortcut for it.  Headless run verified here (hub + 7 sims up, Ctrl+C stops all); Godot windows/tiling not run - user checks.
+- CONFIRMED by the user: ../run-all.sh works, also with --tile (all seven sims against the real PLC).
