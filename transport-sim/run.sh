@@ -90,7 +90,7 @@ if [ "$USE_GODOT" = 1 ]; then
     else
         echo ">> starting Godot: $G  (close its window to stop everything)"
         # shellcheck disable=SC2086
-        $G --path godot -- --port "$UDP_PORT" --cmd-port "$CMD_PORT" > logs/godot.log 2>&1 &
+        $G --path godot -- --port "$UDP_PORT" --cmd-port "$CMD_PORT" --mode "$([ "$MOCK" = 1 ] && echo mock || echo plc)" > logs/godot.log 2>&1 &
         GP=$!; PIDS+=("$GP")
         wait "$GP"
     fi

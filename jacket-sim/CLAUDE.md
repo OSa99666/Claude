@@ -18,3 +18,4 @@ hub's CLAUDE.md.  OPC UA folder `JacketTank` (standalone), hub folder `Simulatio
 - Tests: `python -m pytest -q` in `jacket-sim` (9 pass).  Never put passwords/tokens in the repo.
 - Godot (user request): the control panel is semi-transparent (`_style_panel()`).
 - CONFIRMED by the user: the model runs fine with a real PLC (MPC) and matches the CODESYS simulation (the earlier assumptions on Kalman filter / matrix order / y=C x_next are settled).
+- Godot window title: `<project name>  (PLC Controlled)` (`run.sh --no-mock`, or started directly) or `(Mock PLC)` (run.sh default), set with `DisplayServer.window_set_title` so Godot's own " (DEBUG)" suffix is gone (`--mode mock|plc` after `--`).  Not run in Godot - user checks.

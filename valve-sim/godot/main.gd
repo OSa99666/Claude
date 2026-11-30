@@ -56,6 +56,16 @@ var dist := 4.2
 var target := Vector3(0, 0.3, 0)
 
 
+var plc_mode := "plc"                  # --mode mock|plc from run.sh: who controls the simulation
+
+
+## Window title: the project name and who controls the simulation.  DisplayServer is used directly so that Godot does
+## not append its own " (DEBUG)" suffix.
+func _set_window_title() -> void:
+	var base := str(ProjectSettings.get_setting("application/config/name", "Simulation"))
+	DisplayServer.window_set_title("%s  (%s)" % [base, "Mock PLC" if plc_mode == "mock" else "PLC Controlled"])
+
+
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	for i in args.size():
@@ -63,6 +73,9 @@ func _ready() -> void:
 			port = int(args[i + 1])
 		elif args[i] == "--cmd-port" and i + 1 < args.size():
 			cmd_port = int(args[i + 1])
+		elif args[i] == "--mode" and i + 1 < args.size():
+			plc_mode = args[i + 1]
+	_set_window_title()
 	var err := udp.bind(port)
 	if err != OK:
 		push_error("cannot bind UDP port %d (error %d)" % [port, err])
