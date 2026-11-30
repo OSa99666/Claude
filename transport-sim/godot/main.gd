@@ -229,6 +229,122 @@ func _cyl(radius: float, height: float, pos: Vector3, rot_deg: Vector3) -> MeshI
 	return mi
 
 
+var rcyl_cache := {}
+
+
+## Cylinder along Z (centre at the origin) with rounded end edges of radius e: a lathe of a profile with two rounded corners.
+func _rcyl_mesh(radius: float, length: float, e: float) -> ArrayMesh:
+	var key := "%.4f,%.4f,%.4f" % [radius, length, e]
+	if rcyl_cache.has(key):
+		return rcyl_cache[key]
+	var hl := length / 2.0
+	var ee := minf(e, minf(radius, hl) * 0.99)
+	var k := 4
+	var prof: Array = []                                     # [rho, z, normal rho, normal z]
+	prof.append([0.0, -hl, 0.0, -1.0])
+	prof.append([radius - ee, -hl, 0.0, -1.0])
+	for j in range(1, k + 1):                                # lower corner, -90 .. 0 degrees
+		var th := -PI / 2.0 + (PI / 2.0) * float(j) / float(k)
+		prof.append([radius - ee + ee * cos(th), -hl + ee + ee * sin(th), cos(th), sin(th)])
+	for j in range(0, k + 1):                                # upper corner, 0 .. 90 degrees
+		var th2 := (PI / 2.0) * float(j) / float(k)
+		prof.append([radius - ee + ee * cos(th2), hl - ee + ee * sin(th2), cos(th2), sin(th2)])
+	prof.append([0.0, hl, 0.0, 1.0])
+	var segs := 28
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in prof.size() - 1:
+		var pa: Array = prof[i]
+		var pb: Array = prof[i + 1]
+		for sg in segs:
+			var f0 := TAU * float(sg) / float(segs)
+			var f1 := TAU * float(sg + 1) / float(segs)
+			var va: Array = []
+			var na: Array = []
+			for q in [[pa, f0], [pb, f0], [pb, f1], [pa, f1]]:
+				var pr: Array = q[0]
+				var f: float = q[1]
+				va.append(Vector3(float(pr[0]) * cos(f), float(pr[0]) * sin(f), float(pr[1])))
+				na.append(Vector3(float(pr[2]) * cos(f), float(pr[2]) * sin(f), float(pr[3])))
+			for tri in [[0, 1, 2], [0, 2, 3]]:
+				var t0: int = tri[0]
+				var t1: int = tri[1]
+				var t2: int = tri[2]
+				var v0: Vector3 = va[t0]
+				var v1: Vector3 = va[t1]
+				var v2: Vector3 = va[t2]
+				if (v1 - v0).cross(v2 - v0).length() < 0.0000001:
+					continue                                   # degenerate triangle at the axis
+				if (v1 - v0).cross(v2 - v0).dot(na[t0]) > 0.0:     # Godot: clockwise seen from outside = front face
+					var tmp := t1
+					t1 = t2
+					t2 = tmp
+				for idx in [t0, t1, t2]:
+					st.set_normal(na[idx])
+					st.add_vertex(va[idx])
+	var mesh := st.commit()
+	rcyl_cache[key] = mesh
+	return mesh
+
+
+## Motor with rounded housing, cooling fins and a fan cover at the NON-drive end, flange and shaft at the drive end.
+## `drive_dir` = direction from the motor towards its drive end (the shaft points at the belt).  Returns the housing
+## (its colour shows running / tripped); the motor is 0.2 m long, 0.07 m radius, centred at `pos` like the plain cylinder it replaces.
+func _add_motor(pos: Vector3, drive_dir: Vector3) -> MeshInstance3D:
+	var root := Node3D.new()
+	root.position = pos
+	root.rotation.y = atan2(drive_dir.x, drive_dir.z)         # local +Z = drive end
+	world.add_child(root)
+	var metal := _mat(METAL, 0.5)
+	var body := MeshInstance3D.new()
+	body.mesh = _rcyl_mesh(0.07, 0.12, 0.012)
+	body.material_override = _mat(METAL, 0.5)
+	body.position = Vector3(0, 0, 0.015)                      # housing from z = -0.045 to 0.075
+	root.add_child(body)
+	var cover := MeshInstance3D.new()                          # fan cover at the non-drive end
+	cover.mesh = _rcyl_mesh(0.058, 0.055, 0.014)
+	cover.material_override = metal
+	cover.position = Vector3(0, 0, -0.0725)
+	root.add_child(cover)
+	var flange := MeshInstance3D.new()                         # drive-end shield
+	flange.mesh = _rcyl_mesh(0.07, 0.02, 0.006)
+	flange.material_override = metal
+	flange.position = Vector3(0, 0, 0.085)
+	root.add_child(flange)
+	var shaft := MeshInstance3D.new()
+	var sm := CylinderMesh.new()
+	sm.top_radius = 0.012
+	sm.bottom_radius = 0.012
+	sm.height = 0.04
+	shaft.mesh = sm
+	shaft.material_override = _mat(Color(0.8, 0.8, 0.85), 0.8)
+	shaft.rotation_degrees = Vector3(90, 0, 0)
+	shaft.position = Vector3(0, 0, 0.115)
+	root.add_child(shaft)
+	# cooling fins along the rear half of the housing (not on top, where the LEDs sit) and ribs on the fan cover
+	var fin_mesh := _rbox_mesh(Vector3(0.006, 0.014, 0.07), 0.002)
+	var rib_mesh := _rbox_mesh(Vector3(0.005, 0.01, 0.05), 0.0015)
+	for i in 20:
+		var a := TAU * float(i) / 20.0
+		if absf(wrapf(a - PI / 2.0, -PI, PI)) < 0.65:
+			continue
+		var fin := MeshInstance3D.new()
+		fin.mesh = fin_mesh
+		fin.material_override = metal
+		fin.position = Vector3(0.075 * cos(a), 0.075 * sin(a), -0.005)
+		fin.rotation.z = a - PI / 2.0
+		root.add_child(fin)
+	for i in 12:
+		var a2 := TAU * float(i) / 12.0
+		var rib := MeshInstance3D.new()
+		rib.mesh = rib_mesh
+		rib.material_override = metal
+		rib.position = Vector3(0.061 * cos(a2), 0.061 * sin(a2), -0.07)
+		rib.rotation.z = a2 - PI / 2.0
+		root.add_child(rib)
+	return body
+
+
 ## Open-top container: floor + four walls, centre of the floor at `p`.
 func _bin(p: Vector3, m: Material) -> void:
 	var h := 0.4
@@ -368,11 +484,11 @@ func _build(g: Dictionary) -> void:
 	_box(Vector3(0.025, 0.025, BELT_W + 0.105), Vector3(dx, 0.1975, 0), frame_mat)
 	det_lamp = _box(Vector3(0.05, 0.04, 0.05), Vector3(dx, 0.23, 0), _mat(METAL, 0.5))
 	# motors (one per conveyor): cylinders at the side of each belt's start; colour = running
-	motor_lamps.append(_cyl(0.07, 0.2, Vector3(0.2, 0.08, -BELT_W / 2.0 - 0.14), Vector3(90, 0, 0)))
+	motor_lamps.append(_add_motor(Vector3(0.2, 0.08, -BELT_W / 2.0 - 0.14), Vector3.BACK))
 	_add_motor_leds(Vector3(0.2, 0.08, -BELT_W / 2.0 - 0.14), Vector3.BACK, "T1")
 	for k in 4:
 		var mp := Vector3(float(ej[k]) * tm + BELT_W / 2.0 + 0.14, 0.08, BELT_W / 2.0 + 0.2)
-		motor_lamps.append(_cyl(0.07, 0.2, mp, Vector3(0, 0, 90)))
+		motor_lamps.append(_add_motor(mp, Vector3.LEFT))
 		_add_motor_leds(mp, Vector3.RIGHT, "T%d" % (k + 2))
 	# belt stripes (move with the belt speed)
 	for b in belt_info.size():
