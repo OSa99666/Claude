@@ -19,3 +19,4 @@ Same pattern as the other simulations (transport-sim for the two-state model, le
 - Godot (`godot/main.gd`): 3D cell with rotating telescopic arm, gripper jaws, holder clamp, conveyor with items (rounded flower-top blocks), green bin,
   arc path, status lamps, processing beam, panel with the PEF parameters/forces.  WRITTEN WITHOUT RUNNING GODOT - the user checks it.
 - Tests: `python -m pytest -q` in `robot-sim` (11 pass).  Never put passwords/tokens in the repo.
+- Godot (user request): the control panel is semi-transparent (`_style_panel()`).

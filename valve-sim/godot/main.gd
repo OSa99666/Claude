@@ -219,6 +219,7 @@ func _build_panel(layer: CanvasLayer) -> void:
 	panel.offset_top = 10
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	panel.visible = false
+	_style_panel()
 	layer.add_child(panel)
 	var box := VBoxContainer.new()
 	panel.add_child(box)
@@ -486,3 +487,12 @@ func _add_help(layer: CanvasLayer) -> void:
 	help.offset_left = 12
 	help.offset_top = -24
 	layer.add_child(help)
+
+
+## Semi-transparent control panel: the view stays visible behind the controls (also the content area of a tab container)
+func _style_panel() -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.1, 0.11, 0.14, 0.5)
+	sb.set_corner_radius_all(6)
+	sb.set_content_margin_all(6)
+	panel.add_theme_stylebox_override("panel", sb)

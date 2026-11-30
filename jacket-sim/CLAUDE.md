@@ -16,3 +16,4 @@ hub's CLAUDE.md.  OPC UA folder `JacketTank` (standalone), hub folder `Simulatio
   pipes + valves, level scale, scope (5 min, UI-only setpoint lines), panel with three tabs (Plant / Manual, Measurement / Faults, State / Scope); camera block as the others (CAM_DIST_MAX 40).
   WRITTEN WITHOUT RUNNING GODOT - the user checks it.
 - Tests: `python -m pytest -q` in `jacket-sim` (9 pass).  Never put passwords/tokens in the repo.
+- Godot (user request): the control panel is semi-transparent (`_style_panel()`).

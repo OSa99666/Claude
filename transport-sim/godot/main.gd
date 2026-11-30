@@ -60,6 +60,7 @@ const LED_HIGH := Color8(0x00, 0x65, 0x00)      # dark green: command / High / r
 const LED_LOW := Color8(0x65, 0x65, 0x00)       # dark yellow: Low / retracted
 const METAL := Color(0.6, 0.63, 0.68)     # frame / sensor housing colour; detectors show this when off
 const BELT_W := 0.3
+const BOX_R := 0.012               # radius of the rounded box edges
 const FLOOR_Y := -0.60                    # top of the ground / bin floors
 const RAMP_X0 := -0.45                    # item centre at the top of the feed ramp (x, m)
 const RAMP_SLOPE := 0.4                   # feed ramp: height = -0.4 * x for x in [-0.5, 0]
@@ -123,13 +124,78 @@ func _mat(c: Color, metal := 0.0) -> StandardMaterial3D:
 
 func _box(size: Vector3, pos: Vector3, mat: Material, parent: Node = null) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
+	mi.mesh = _rbox_mesh(size, minf(BOX_R, 0.3 * minf(size.x, minf(size.y, size.z))))
 	mi.material_override = mat
 	mi.position = pos
 	(parent if parent != null else world).add_child(mi)
 	return mi
+
+
+var rbox_cache := {}
+
+
+## Box with slightly rounded edges and corners (exact: an inner box grown by radius r), cached per size.
+func _rbox_mesh(size: Vector3, r: float) -> ArrayMesh:
+	var key := "%.4f,%.4f,%.4f,%.4f" % [size.x, size.y, size.z, r]
+	if rbox_cache.has(key):
+		return rbox_cache[key]
+	var h := size / 2.0
+	var rr := minf(r, minf(h.x, minf(h.y, h.z)) * 0.99)
+	var k := 3
+	var axes: Array = []
+	for ai in 3:
+		var hh: float = h[ai]
+		var coords := PackedFloat32Array()
+		for j in k + 1:
+			coords.append(-hh + rr * float(j) / float(k))
+		for j in k + 1:
+			coords.append(hh - rr + rr * float(j) / float(k))
+		axes.append(coords)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for a in 3:
+		var b := (a + 1) % 3
+		var c := (a + 2) % 3
+		for sgn in [-1.0, 1.0]:
+			var cb: PackedFloat32Array = axes[b]
+			var cc: PackedFloat32Array = axes[c]
+			var nb := cb.size()
+			var nc := cc.size()
+			var pts: Array = []
+			var nrm: Array = []
+			for i in nb:
+				for j in nc:
+					var q := Vector3.ZERO
+					q[a] = float(sgn) * h[a]
+					q[b] = cb[i]
+					q[c] = cc[j]
+					var inner := Vector3(clampf(q.x, -h.x + rr, h.x - rr), clampf(q.y, -h.y + rr, h.y - rr), clampf(q.z, -h.z + rr, h.z - rr))
+					var nn := (q - inner).normalized()
+					pts.append(inner + nn * rr)
+					nrm.append(nn)
+			for i in nb - 1:
+				for j in nc - 1:
+					var i00 := i * nc + j
+					var i01 := i * nc + j + 1
+					var i10 := (i + 1) * nc + j
+					var i11 := (i + 1) * nc + j + 1
+					for tri in [[i00, i01, i11], [i00, i11, i10]]:
+						var t0: int = tri[0]
+						var t1: int = tri[1]
+						var t2: int = tri[2]
+						var v0: Vector3 = pts[t0]
+						var v1: Vector3 = pts[t1]
+						var v2: Vector3 = pts[t2]
+						if (v1 - v0).cross(v2 - v0).dot(nrm[t0]) > 0.0:       # Godot: clockwise seen from outside = front face
+							var tmp := t1
+							t1 = t2
+							t2 = tmp
+						for idx in [t0, t1, t2]:
+							st.set_normal(nrm[idx])
+							st.add_vertex(pts[idx])
+	var mesh := st.commit()
+	rbox_cache[key] = mesh
+	return mesh
 
 
 ## ARGB item colour word (as delivered on T_XCQ) -> Godot Color
@@ -291,15 +357,16 @@ func _build(g: Dictionary) -> void:
 		var bp: Vector3 = end_pos[n] + end_dir[n] * 0.1
 		var rm := _mat(Color.WHITE)
 		var rn := _box(Vector3(0.2, ITEM_H, 0.2), Vector3(bp.x, FLOOR_Y + 0.02 + ITEM_H / 2.0, bp.z), rm)
+		rn.mesh = _rbox_mesh(Vector3(0.2, ITEM_H, 0.2), 0.02)
 		rn.visible = false
 		rest_nodes.append(rn)
 		rest_mat.append(rm)
 	# detector gate (centre of the detection window)
 	var dx := (float(g["det"]) + r) * tm
-	_box(Vector3(0.04, 0.3, 0.04), Vector3(dx, 0.1, BELT_W / 2.0 + 0.05), frame_mat)
-	_box(Vector3(0.04, 0.3, 0.04), Vector3(dx, 0.1, -BELT_W / 2.0 - 0.05), frame_mat)
-	_box(Vector3(0.04, 0.04, BELT_W + 0.14), Vector3(dx, 0.25, 0), frame_mat)
-	det_lamp = _box(Vector3(0.08, 0.08, 0.08), Vector3(dx, 0.32, 0), _mat(METAL, 0.5))
+	_box(Vector3(0.025, 0.26, 0.025), Vector3(dx, 0.08, BELT_W / 2.0 + 0.04), frame_mat)
+	_box(Vector3(0.025, 0.26, 0.025), Vector3(dx, 0.08, -BELT_W / 2.0 - 0.04), frame_mat)
+	_box(Vector3(0.025, 0.025, BELT_W + 0.105), Vector3(dx, 0.1975, 0), frame_mat)
+	det_lamp = _box(Vector3(0.05, 0.04, 0.05), Vector3(dx, 0.23, 0), _mat(METAL, 0.5))
 	# motors (one per conveyor): cylinders at the side of each belt's start; colour = running
 	motor_lamps.append(_cyl(0.07, 0.2, Vector3(0.2, 0.08, -BELT_W / 2.0 - 0.14), Vector3(90, 0, 0)))
 	_add_motor_leds(Vector3(0.2, 0.08, -BELT_W / 2.0 - 0.14), Vector3.BACK, "T1")
@@ -333,8 +400,10 @@ func _build_panel(layer: CanvasLayer) -> void:
 	panel.offset_bottom = 780
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	panel.visible = false
+	_style_panel()
 	layer.add_child(panel)
 	var tabs := TabContainer.new()
+	tabs.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	panel.add_child(tabs)
 
 	var feed := _tab(tabs, "Items")
@@ -525,9 +594,7 @@ func _lamp(m: MeshInstance3D, on: bool, colour: Color, off_colour := Color(0.25,
 func _item_node(i: int) -> MeshInstance3D:
 	while item_nodes.size() <= i:
 		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.2, ITEM_H, 0.2)
-		mi.mesh = bm
+		mi.mesh = _rbox_mesh(Vector3(0.2, ITEM_H, 0.2), 0.02)
 		var m := _mat(Color.WHITE)
 		mi.material_override = m
 		world.add_child(mi)
@@ -690,9 +757,7 @@ func _spawn_fall(n: int, item_id: int, speed: float) -> void:
 	if item_id <= 0:
 		return
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.2, ITEM_H, 0.2)
-	mi.mesh = bm
+	mi.mesh = _rbox_mesh(Vector3(0.2, ITEM_H, 0.2), 0.02)
 	mi.material_override = _mat(_tc(item_id))
 	mi.position = end_pos[n]
 	world.add_child(mi)
@@ -970,3 +1035,12 @@ func _add_help(layer: CanvasLayer) -> void:
 	help.offset_left = 12
 	help.offset_top = -24
 	layer.add_child(help)
+
+
+## Semi-transparent control panel: the view stays visible behind the controls (also the content area of a tab container)
+func _style_panel() -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.1, 0.11, 0.14, 0.5)
+	sb.set_corner_radius_all(6)
+	sb.set_content_margin_all(6)
+	panel.add_theme_stylebox_override("panel", sb)

@@ -29,3 +29,4 @@ The third one (conveyor sorting) is `../transport-sim`.
   captions.  GDScript gotcha: a `var` in a nested block must not reuse a name declared earlier in the enclosing function (e.g. `sm`).
   Not run in Godot - user checks.
 - Common OPC UA server (user decision): all five simulations use ONE hub (`../plc-hub`, port 4840, all tags in ns=2 `urn:plcdemo:simulation`) as OPC UA CLIENTS of it (`HubLink`); `[opcua] mode = "hub"` (default) or `"standalone"` (own server, used by this simulation's tests).  The first simulation starts the hub, it stops 30 s after the last one; a dead simulation's tags -> default + bad quality.  Mock PLCs use `plchub.config.plc_target(cfg)`.  Needs `../plc-hub` on PYTHONPATH (run.sh and pytest.ini do that).
+- Godot (user request): the control panel is semi-transparent (`_style_panel()`).
