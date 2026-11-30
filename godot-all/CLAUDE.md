@@ -7,3 +7,4 @@ commit 790ba9e; the tag `pre-one-window` exists only locally, pushing tags was r
 the viewer (title) and by every scene (own argument parsing).  Only the visible tab gets input (`gui_disable_input`), the scenes' camera keys
 only react to key presses that reached their own viewport.  `run-all.sh --one-window` runs the simulators headless (`--no-godot`) plus the viewer.
 Written WITHOUT running Godot (headless Python side verified: sync + start/stop of seven sims) - the user checks the view.
+- CONFIRMED by the user: the one-window viewer works fine in Godot.
