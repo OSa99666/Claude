@@ -29,7 +29,7 @@ Naming as in the PLC: `Y` = PLC output (to the simulation), `X` = PLC input (fro
 | `R_XGH01`, `R_XGL01` | Bool | sim → PLC | gripper High / Low state (both false while it travels) |
 | `R_XGH02`, `R_XGL02` | Bool | sim → PLC | holder High / Low state |
 | `R_BH01` | Bool | sim → PLC | robot has gripped the item (pulse, held 0.3 s) |
-| `R_BH02` | Bool | sim → PLC | robot has gripped the item and rotated away from the store by a margin (`store_clear_deg`, default 30°): pulse held `pulse_hold_s` (0.3 s); also a pulse at a reset |
+| `R_BH02` | Bool | sim → PLC | robot has gripped the item and rotated away from the store by a margin (`store_clear_deg`, default 30°): pulse held `bh02_hold_s` (0.3 s); also a pulse at a reset |
 | `R_XR` | Int16 | sim → PLC | robot → PLC commands/states (the block's `YR`), see below |
 | `R_XG` | Int16 | sim → PLC | robot FSM state (the block's `YG`) 0..13 |
 
@@ -65,8 +65,8 @@ the 6 slots to the green bin.  Convention in the mock PLC: gripper/holder Low = 
 * **Not supplied / differences:** `fbSRamp` (rotation / extension ramps) and `fbEucTwoStatesAni` (gripper, holder, motor).  The ramps are modelled
   as an S-shaped critically damped smoothing that is *in position after the configured rotation / extension time* (4 s); gripper, holder and motor
   use the same two-state model as the valve / transport simulations (force/safeguard precedence as there).  BH01 is a pulse stretched to
-  `pulse_hold_s` (0.3 s) so a PLC reading over OPC UA does not miss it; BH02 is a pulse too (starts at `store_clear_deg` of rotation with the item gripped,
-  held `pulse_hold_s`).  With no PLC the robot waits at the ready position.
+  `bh01_hold_s` (0.3 s) so a PLC reading over OPC UA does not miss it; BH02 is a pulse too (starts at `store_clear_deg` of rotation with the item gripped,
+  held `bh02_hold_s`).  With no PLC the robot waits at the ready position.
 * Parameters (Godot panel = `tRobotSimulatorPef`): rotation / extension / processing time, gripper and holder delays, motor delays, animation
   trigger, ticks per item, item spacing; forces/safeguards FSL11, FSH01.., FSH02..; buttons *Reset simulation* (RX) and *Clear transport* (RX01).
   The item store itself (the mimic's *Enter item* / *Clear store* buttons) is part of the PLC program, the view shows the item at the store while the

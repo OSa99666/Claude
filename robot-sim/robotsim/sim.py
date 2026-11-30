@@ -25,7 +25,7 @@ log = logging.getLogger("sim")
 FLOAT_KEYS = {"rotation_time": (1.0, 60.0), "extend_time": (1.0, 60.0), "processing_time": (0.0, 600.0),
               "gripper_t_high": (0.05, 60.0), "gripper_t_low": (0.05, 60.0), "gripper_ad_low": (0.0, 30.0), "gripper_ad_high": (0.0, 30.0),
               "holder_t_high": (0.05, 60.0), "holder_t_low": (0.05, 60.0), "holder_ad_low": (0.0, 30.0), "holder_ad_high": (0.0, 30.0),
-              "motor_start_delay": (0.0, 10.0), "motor_stop_delay": (0.0, 10.0), "anim_trigger": (0.005, 1.0), "pulse_hold_s": (0.0, 5.0), "store_clear_deg": (5.0, 80.0)}
+              "motor_start_delay": (0.0, 10.0), "motor_stop_delay": (0.0, 10.0), "anim_trigger": (0.005, 1.0), "bh01_hold_s": (0.0, 30.0), "bh02_hold_s": (0.0, 30.0), "store_clear_deg": (5.0, 80.0)}
 INT_KEYS = {"ticks_per_item": (10, 200), "item_spacing_ticks": (0, 100)}
 BOOL_KEYS = ("fsl11", "fsh01", "fsl01", "fh01", "fl01", "fsh02", "fsl02", "fh02", "fl02")
 
@@ -43,7 +43,8 @@ class Simulator:
         self.cfg = cfg
         r = cfg["robot"]
         self.cell = RobotCell(Params(rotation_time=r["rotation_time_s"], extend_time=r["extend_time_s"],
-                                     processing_time=r["processing_time_s"], pulse_hold_s=r["pulse_hold_s"],
+                                     processing_time=r["processing_time_s"], bh01_hold_s=r.get("bh01_hold_s", r.get("pulse_hold_s", 0.3)),
+                                     bh02_hold_s=r.get("bh02_hold_s", r.get("pulse_hold_s", 0.3)),
                                      store_clear_deg=r.get("store_clear_deg", 30.0)))
         self.server = SimServer(cfg)
         self.ui: UiLink | None = None

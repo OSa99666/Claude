@@ -12,7 +12,7 @@ Same pattern as the other simulations (transport-sim for the two-state model, le
   `R_BH01`/`R_BH02` were listed under %Q by the user but are block outputs -> implemented sim->PLC (assumption to confirm); R_BH02 = "cleared store"
   (the user's comment said "Robot Ready").  Addresses overlap in the supplied list (proposal in README).
 - Model `robotsim/model.py`: FSM states/thresholds ported exactly; ramps = critically damped smoothing with in-position time = configured time;
-  one-cycle pulses stretched (`pulse_hold_s`); transport queue + animation gated by holder-low and motor-high; first-position gating for the next pickup.
+  one-cycle pulses stretched (`bh01_hold_s` / `bh02_hold_s`); transport queue + animation gated by holder-low and motor-high; first-position gating for the next pickup.
   `robotsim/plc.py` `CellPlc` = PLC side (gripper/holder Low = open, High = closed; motor always on; holder opened on 'done'), used by the mock PLC and tests.
 - Geometry (Godot): arm tip distance R = 1.35 + ext% * 2.0 m; store at x = -3.75 (item centre = tip + 0.4), holder / first transport slot at (0, 3.75),
   1 transport tick = 1 cm.  Layout follows the mimic (store left, robot top right, conveyor at the bottom).
@@ -33,4 +33,4 @@ Same pattern as the other simulations (transport-sim for the two-state model, le
 - Holder moved closer: rod at x = -0.4 (just clear of the item, rod radius 0.07); the long jaws now run alongside the item sides (tips at x = -0.03).
 - Godot: the panel is tabbed (Robot / Gripper / Holder / Transport, `_tab` helper as in jacket-sim).  Not run in Godot - user checks.
 - CONFIRMED by the user: R_BH01 / R_BH02 are outputs from the robot (sim -> PLC) as implemented, and it works fine with the PLC.
-- BH01/BH02 semantics (user, final): both are PULSES held `pulse_hold_s` (0.3 s, config + Godot Robot tab).  BH01 = after the gripper closed at the pickup position; BH02 = when the robot has gripped the item and rotated away from the store by `store_clear_deg` (default 30 deg, once per cycle), plus a pulse at a reset.  XR 5 "cleared store" uses the same margin.  Test: tests/test_model.py (11 pass).
+- BH01/BH02 semantics (user, final): both are PULSES with their own on-times `bh01_hold_s` / `bh02_hold_s` (default 0.3 s, config + Godot Robot tab).  BH01 = on for xx s after the gripper closed at the pickup position; BH02 = on for xx s after the robot has rotated away from the pickup position (margin `store_clear_deg`, default 30 deg, item gripped; once per cycle), plus a pulse at a reset.  XR 5 "cleared store" uses the same margin.  Test: tests/test_model.py.

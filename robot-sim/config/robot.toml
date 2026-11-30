@@ -19,7 +19,8 @@ cycle_ms = 10
 rotation_time_s   = 4.0      # lrRobotRotationTime
 extend_time_s     = 4.0      # lrRobotExtendTime
 processing_time_s = 10.0     # lrProcessingTime
-pulse_hold_s      = 0.3      # BH01 and BH02 are held this long (a 10 ms pulse would be missed over OPC UA)
+bh01_hold_s       = 0.3      # BH01 stays on this long after the gripper has closed at the pickup position
+bh02_hold_s       = 0.3      # BH02 stays on this long after the robot has rotated away from the pickup position
 store_clear_deg   = 30.0     # BH02 goes high when the arm has rotated this far from the store with the item gripped
 
 [visual]

@@ -14,9 +14,9 @@ Differences to the CODESYS block (its library blocks fbSRamp / fbEucTwoStatesAni
 * the rotation / extension ramps are modelled as a critically damped (S-shaped) second-order smoothing whose settling time (into the position
   dead band) equals the configured rotation / extension time; the block's quadratic command shaping is not needed with it;
 * gripper, holder and motor use the same two-state model as the valve / transport simulations;
-* BH01 (gripper closed at the pickup position) is a pulse stretched to ``pulse_hold_s`` (a PLC reading over OPC UA would otherwise miss a 10 ms pulse);
+* BH01 (gripper closed at the pickup position) is a pulse on for ``bh01_hold_s`` (a PLC reading over OPC UA would otherwise miss a 10 ms pulse);
   BH02 is a pulse too: it starts when the robot has gripped the item and rotated away from the store by ``store_clear_deg`` and is held
-  ``pulse_hold_s`` (also a stretched pulse at a reset).
+  ``bh02_hold_s`` (also a pulse at a reset).
 """
 from __future__ import annotations
 
@@ -102,7 +102,8 @@ class Params:
     anim_trigger: float = 0.03            # s   PEF.ltAnimationTriggerT1: one transport tick per this time while the motor runs
     ticks_per_item: int = 60              # PEF.iTicksPerItem: item size in ticks (1 tick = 1 cm)
     item_spacing_ticks: int = 10          # PEF.iItemSpacingTicks
-    pulse_hold_s: float = 0.3             # BH01 is held at least this long (and the BH02 pulse at a reset)
+    bh01_hold_s: float = 0.3              # s  BH01 stays on this long after the gripper has closed at the pickup position
+    bh02_hold_s: float = 0.3              # s  BH02 stays on this long after the robot has rotated away from the pickup position (also at a reset)
     store_clear_deg: float = 30.0         # deg  BH02 / "cleared store": rotation margin away from the store with the item gripped
     # UI fault injection (the block's FSL11, FSH01, FSL01, FH01, FL01, FSH02, FSL02, FH02, FL02)
     fsl11: bool = False
@@ -359,9 +360,9 @@ class RobotCell:
 
         # outputs; the one-cycle pulses are stretched
         if tb_bh01:
-            self._bh01_left = p.pulse_hold_s
+            self._bh01_left = p.bh01_hold_s
         if tb_bh02 or reset_now:
-            self._bh02_left = p.pulse_hold_s
+            self._bh02_left = p.bh02_hold_s
         self.bh01 = self._bh01_left > 0
         self.bh02 = self._bh02_left > 0
         self._bh01_left = max(0.0, self._bh01_left - dt)
