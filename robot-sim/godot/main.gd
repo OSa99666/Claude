@@ -521,11 +521,12 @@ func _polar(rot_deg: float, r: float, y: float) -> Vector3:
 
 
 ## Gripper model on a parent: body + two jaws (jaws open / close along the local Z axis).  Returns [jaw_a, jaw_b].
-func _gripper_model(parent: Node3D, mat: Material) -> Array:
+func _gripper_model(parent: Node3D, mat: Material, jaw_scale := 1.0) -> Array:
 	_rod(1.2, 0.07, Vector3(0.0, 0.27, 0.0), mat, parent, Vector3.ZERO)                          # horizontal rod (axis Z)
 	var jaws: Array = []
 	for sgn in [1.0, -1.0]:                                                                       # short jaws, sliding inside the rod
-		jaws.append(_box(Vector3(0.1, 0.22, 0.08), Vector3(0.0, JAW_Y, float(sgn) * 0.5), mat, parent))   # visible part 0.12 below the rod, the rest inside it
+		var jh := 0.1 + 0.12 * jaw_scale                                       # 0.1 inside the rod + 0.12 (x jaw_scale) visible
+		jaws.append(_box(Vector3(0.1, jh, 0.08), Vector3(0.0, 0.3 - jh / 2.0, float(sgn) * 0.5), mat, parent))
 	return jaws
 
 
@@ -704,16 +705,16 @@ func _build_cell() -> void:
 	# holder: built like the gripper (round rod + two jaws sliding in it) but lying on its side: the rod runs across the belt
 	# just beyond the downstream end of the item at the work position, the jaws point horizontally at the item
 	var holder := Node3D.new()
-	holder.position = Vector3(0.49, BELT_TOP + 0.24, CONV_Z)
+	holder.position = Vector3(-0.67, BELT_TOP + 0.24, CONV_Z)
 	add_child(holder)
 	var holder_vis := Node3D.new()
-	holder_vis.position = Vector3(-0.27, 0.0, 0.0)
-	holder_vis.rotation.z = -PI / 2.0                                  # jaws (down in the gripper) now point to -X, at the item
+	holder_vis.position = Vector3(0.27, 0.0, 0.0)
+	holder_vis.rotation.z = PI / 2.0                                   # jaws (down in the gripper) now point to +X, at the item
 	holder.add_child(holder_vis)
-	var hj := _gripper_model(holder_vis, steel)
+	var hj := _gripper_model(holder_vis, steel, 2.5)                   # jaws 2.5 x longer
 	clamp_a = hj[0]
 	clamp_b = hj[1]
-	_label3d("Holder  (R_YH02 / R_YL02)", Vector3(0.5, BELT_TOP + 1.0, CONV_Z - 1.0), 26)
+	_label3d("Holder  (R_YH02 / R_YL02)", Vector3(-0.5, BELT_TOP + 1.0, CONV_Z - 1.0), 26)
 	# holder LEDs on the rod: commands (R_YH02 / R_YL02), feedbacks (R_XGH02 / R_XGL02)
 	for li in 4:
 		var kk: String = ["c_hh", "c_hl", "hh", "hl"][li]
@@ -1101,8 +1102,8 @@ func _process(delta: float) -> void:
 	tool_gun.visible = gun_on
 	rack_gun.visible = not gun_on
 	var hg := 0.5 - 0.19 * gpos
-	jaw_a.position = Vector3(0.0, JAW_Y, hg)
-	jaw_b.position = Vector3(0.0, JAW_Y, -hg)
+	jaw_a.position.z = hg
+	jaw_b.position.z = -hg
 	carried_item.visible = has_item
 	((carried_item.get_meta("mat")) as StandardMaterial3D).albedo_color = ITEM_GREY
 	var item_ready := (int(cmdd.get("YR", 0)) == 1 or state in [1, 2, 3]) and not has_item
