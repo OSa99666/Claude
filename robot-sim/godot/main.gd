@@ -884,28 +884,94 @@ func _paint_pose(f: float) -> Vector3:
 	return Vector3(float(l[1]), float(l[2]), float(l[3]))
 
 
-## Safety fence along the rectangle: yellow posts and rails, transparent mesh panels.
+## Thin wire-mesh texture for the fence fabric (grid lines on a transparent ground, 8 cm cells).
+func _fabric_material() -> StandardMaterial3D:
+	var img := Image.create(32, 32, true, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for i in 32:
+		for k in 2:
+			img.set_pixel(i, k, Color(0.55, 0.57, 0.6, 1.0))
+			img.set_pixel(k, i, Color(0.55, 0.57, 0.6, 1.0))
+	img.generate_mipmaps()
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	m.metallic = 0.6
+	m.roughness = 0.5
+	return m
+
+
+## One fabric panel (thin wire mesh) centred at `c`, size (width along the fence, height); `along_x` = fence runs along X.
+func _fabric(width: float, height: float, c: Vector3, along_x: bool, fab: StandardMaterial3D) -> void:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(width, height)
+	mi.mesh = q
+	var m := fab.duplicate() as StandardMaterial3D
+	m.uv1_scale = Vector3(width / 0.08, height / 0.08, 1.0)
+	mi.material_override = m
+	mi.position = c
+	if not along_x:
+		mi.rotation.y = PI / 2.0
+	add_child(mi)
+
+
+## Safety fence along the rectangle: yellow posts and rails, thin wire-mesh fabric between them, a personnel gate on the
+## south side and an opening on the east side (pickup of the treated items from the bin).
 func _fence(x0: float, x1: float, z0: float, z1: float, yel: Material) -> void:
-	var mesh := _mat(Color(0.25, 0.27, 0.3), 0.3)
+	var fab := _fabric_material()
 	var h := 1.4
+	var gate_mat := _mat(Color(0.78, 0.62, 0.05), 1.0, 0.1)
 	var sides := [[Vector3(x0, 0, z0), Vector3(x1, 0, z0)], [Vector3(x1, 0, z0), Vector3(x1, 0, z1)],
 		[Vector3(x1, 0, z1), Vector3(x0, 0, z1)], [Vector3(x0, 0, z1), Vector3(x0, 0, z0)]]
-	for sd in sides:
-		var pa: Vector3 = sd[0]
-		var pb: Vector3 = sd[1]
-		var n := int(ceil(pa.distance_to(pb) / 1.3))
-		var dirv := (pb - pa) / float(n)
-		var seg := dirv.length()
+	# cuts per side: [centre along the side (m from its start), width, kind]
+	var cuts := {0: [[-1.5 - x0, 1.2, "gate"]], 1: [[CONV_Z - z0, 1.9, "entry"]]}
+	for si in 4:
+		var pa: Vector3 = sides[si][0]
+		var pb: Vector3 = sides[si][1]
+		var total := pa.distance_to(pb)
+		var dirv := (pb - pa) / total
 		var along_x := absf(dirv.x) > absf(dirv.z)
-		for i in n:
-			var c := pa + dirv * (float(i) + 0.5)
-			var psize := Vector3(seg, 0.02, 0.02) if along_x else Vector3(0.02, 0.02, seg)
-			_box(Vector3(psize.x if along_x else 0.02, h - 0.3, psize.z if not along_x else 0.02), c + Vector3(0, 0.15 + (h - 0.3) / 2.0, 0), mesh, self)
-			for ry in [0.15, h - 0.02]:
-				_box(Vector3(seg, 0.05, 0.05) if along_x else Vector3(0.05, 0.05, seg), c + Vector3(0, float(ry), 0), yel, self)
-		for i in n + 1:
-			var pp := pa + dirv * float(i)
-			_box(Vector3(0.08, h, 0.08), pp + Vector3(0, h / 2.0, 0), yel, self)
+		var spans: Array = []
+		var cur := 0.0
+		for cu in cuts.get(si, []):
+			var cc := float(cu[0])
+			var cw := float(cu[1])
+			spans.append([cur, cc - cw / 2.0])
+			cur = cc + cw / 2.0
+			var gp := pa + dirv * cc
+			if str(cu[2]) == "gate":
+				# door leaf (closed): frame, fabric, handle and safety switch
+				var dw := cw - 0.1
+				_fabric(dw - 0.1, h - 0.4, gp + Vector3(0, 0.15 + (h - 0.4) / 2.0 + 0.05, 0), along_x, fab)
+				for ry in [0.15, h - 0.02]:
+					_box(Vector3(dw, 0.06, 0.05) if along_x else Vector3(0.05, 0.06, dw), gp + Vector3(0, float(ry), 0), gate_mat, self)
+				for e in [-1.0, 1.0]:
+					var ep := gp + dirv * (float(e) * (dw / 2.0 - 0.03))
+					_box(Vector3(0.06, h - 0.1, 0.06), ep + Vector3(0, h / 2.0 + 0.0, 0), gate_mat, self)
+				var side_n := Vector3(0, 0, 1) if along_x else Vector3(1, 0, 0)
+				_box(Vector3(0.04, 0.14, 0.04) + Vector3(0.0, 0.0, 0.0), gp + dirv * (dw / 2.0 - 0.14) + side_n * 0.08 + Vector3(0, 0.95, 0), _mat(Color(0.7, 0.7, 0.72), 1.0, 0.6), self)   # handle
+				_box(Vector3(0.12, 0.18, 0.08), pa + dirv * (cc - cw / 2.0) + side_n * 0.08 + Vector3(0, 1.05, 0), _mat(Color(0.8, 0.1, 0.1)), self)    # safety switch
+				_label3d("Gate", gp + Vector3(0, h + 0.3, 0), 24)
+			else:
+				_label3d("Pickup  (treated items)", gp + Vector3(0, h + 0.3, 0), 24)
+		spans.append([cur, total])
+		for sp in spans:
+			var sa := float(sp[0])
+			var sb := float(sp[1])
+			if sb - sa < 0.05:
+				continue
+			var n := int(ceil((sb - sa) / 1.3))
+			var seg := (sb - sa) / float(n)
+			for i in n:
+				var c := pa + dirv * (sa + seg * (float(i) + 0.5))
+				_fabric(seg - 0.08, h - 0.3, c + Vector3(0, 0.15 + (h - 0.3) / 2.0, 0), along_x, fab)
+				for ry in [0.15, h - 0.02]:
+					_box(Vector3(seg, 0.05, 0.05) if along_x else Vector3(0.05, 0.05, seg), c + Vector3(0, float(ry), 0), yel, self)
+			for i in n + 1:
+				_box(Vector3(0.08, h, 0.08), pa + dirv * (sa + seg * float(i)) + Vector3(0, h / 2.0, 0), yel, self)
 
 
 func _clear_bin() -> void:
