@@ -24,3 +24,4 @@ Same pattern as `../ballplate-sim`, `../valve-sim`, `../transport-sim` (read the
 - Godot window title: `<project name>  (PLC Controlled)` (`run.sh --no-mock`, or started directly) or `(Mock PLC)` (run.sh default), set with `DisplayServer.window_set_title` so Godot's own " (DEBUG)" suffix is gone (`--mode mock|plc` after `--`).  Not run in Godot - user checks.
 - Window title is re-applied every 0.5 s by a Timer (Godot overwrote the one-time title with its own " (DEBUG)" title).  Not run in Godot - user checks.
 - CONFIRMED by the user: the window title reads correctly with the re-applied title (PLC Controlled).
+- Godot (user request): the control panel is tabbed (Process / Test signals / Switches + Manual valve / Actions + Scope), `_tab` helper as in jacket-sim.  Not run in Godot - user checks.

@@ -425,6 +425,18 @@ func _push_history() -> void:
 
 
 # ---------------------------------------------------------------------- panel
+## One tab of the panel: a scroll container (the tab title is its name) with a vertical box for the controls
+func _tab(tabs: TabContainer, title: String) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = title
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tabs.add_child(scroll)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(box)
+	return box
+
+
 func _build_panel(layer: CanvasLayer) -> void:
 	panel.anchor_left = 1.0
 	panel.anchor_right = 1.0
@@ -437,13 +449,10 @@ func _build_panel(layer: CanvasLayer) -> void:
 	panel.visible = false
 	_style_panel()
 	layer.add_child(panel)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(scroll)
-	var box := VBoxContainer.new()
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(box)
-
+	var tabs := TabContainer.new()
+	tabs.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	panel.add_child(tabs)
+	var box := _tab(tabs, "Process")
 	_heading(box, "Process (valve -> delay -> [lag] -> 2nd order -> integrator)")
 	_spin(box, "Dead time [s]", 0.0, 60.0, 0.1, "delay")
 	_spin(box, "Actuator lag [s]  (0 = off, order 3)", 0.0, 60.0, 0.1, "t_act")
@@ -452,6 +461,7 @@ func _build_panel(layer: CanvasLayer) -> void:
 	_spin(box, "2nd order: gain", -10.0, 10.0, 0.05, "gain")
 	_spin(box, "Accumulator reinforcement [1/s]", 0.0, 5.0, 0.01, "k_acc")
 	_spin(box, "Outlet valve (load) [%]", 0.0, 100.0, 1.0, "outlet")
+	box = _tab(tabs, "Test signals")
 	_heading(box, "Test signals (gain in %, 0 = off)")
 	_spin(box, "System oscillation: freq [Hz]", 0.0, 5.0, 0.01, "sys_osc_f")
 	_spin(box, "   gain [%]", 0.0, 100.0, 0.5, "sys_osc_gain")
@@ -461,6 +471,7 @@ func _build_panel(layer: CanvasLayer) -> void:
 	_spin(box, "   gain [%]", 0.0, 100.0, 0.5, "cons_gain")
 	_spin(box, "Measurement noise: rate [Hz]", 0.0, 50.0, 0.5, "noise_f")
 	_spin(box, "   gain [%]", 0.0, 50.0, 0.1, "noise_gain")
+	box = _tab(tabs, "Switches / Manual")
 	_heading(box, "Level switches")
 	_spin(box, "T_LSH10 high mark [%]", 0.0, 100.0, 1.0, "h_high")
 	_spin(box, "T_LSHH10 high-high mark [%]", 0.0, 100.0, 1.0, "h_hh")
@@ -470,6 +481,7 @@ func _build_panel(layer: CanvasLayer) -> void:
 	_heading(box, "Manual valve (overrides the PLC, also without PLC)")
 	_check(box, "Manual valve override", "manual_on")
 	_spin(box, "Manual valve [%]", 0.0, 100.0, 1.0, "manual_u")
+	box = _tab(tabs, "Actions / Scope")
 	_heading(box, "Actions")
 	_spin(box, "Level [%]", 0.0, 100.0, 1.0, "set_level", 50.0)
 	_button(box, "Set level", func() -> void:

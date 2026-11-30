@@ -20,3 +20,4 @@ Same pattern as the other sims (`../level-sim` is the closest: Bool/Int IO, mock
 - Godot window title: `<project name>  (PLC Controlled)` (`run.sh --no-mock`, or started directly) or `(Mock PLC)` (run.sh default), set with `DisplayServer.window_set_title` so Godot's own " (DEBUG)" suffix is gone (`--mode mock|plc` after `--`).  Not run in Godot - user checks.
 - Window title is re-applied every 0.5 s by a Timer (Godot overwrote the one-time title with its own " (DEBUG)" title).  Not run in Godot - user checks.
 - CONFIRMED by the user: the window title reads correctly with the re-applied title (PLC Controlled).
+- Godot (user request): the control panel is tabbed (Traffic / Hardware + Scoreboard / Lamps / Detectors + Buttons), `_tab` helper as in jacket-sim.  Not run in Godot - user checks.

@@ -679,6 +679,18 @@ func _make_ped(pid: int) -> Node3D:
 
 
 # ---------------------------------------------------------------------- panel
+## One tab of the panel: a scroll container (the tab title is its name) with a vertical box for the controls
+func _tab(tabs: TabContainer, title: String) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = title
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tabs.add_child(scroll)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(box)
+	return box
+
+
 func _build_panel(layer: CanvasLayer) -> void:
 	panel.anchor_left = 1.0
 	panel.anchor_right = 1.0
@@ -691,13 +703,10 @@ func _build_panel(layer: CanvasLayer) -> void:
 	panel.visible = false
 	_style_panel()
 	layer.add_child(panel)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(scroll)
-	var box := VBoxContainer.new()
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(box)
-
+	var tabs := TabContainer.new()
+	tabs.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	panel.add_child(tabs)
+	var box := _tab(tabs, "Traffic")
 	_heading(box, "Traffic")
 	_check(box, "Vehicles on", "traffic_on")
 	_spin(box, "From west (dir 1) [veh/min]", 0.0, 120.0, 1.0, "rate_w")
@@ -713,6 +722,7 @@ func _build_panel(layer: CanvasLayer) -> void:
 	_button(box, "Restart random traffic with this seed", func() -> void:
 		reseed_seq += 1
 		_send_ui())
+	box = _tab(tabs, "Hardware / Score")
 	_heading(box, "Hardware fault I_XF")
 	_check(box, "Force I_XF (any broken lamp sets it too)", "hw_fault")
 	_heading(box, "Collisions and scoreboard")
@@ -722,9 +732,11 @@ func _build_panel(layer: CanvasLayer) -> void:
 	_button(box, "Reset scoreboard", func() -> void:
 		reset_stats_seq += 1
 		_send_ui())
+	box = _tab(tabs, "Lamps")
 	_heading(box, "Broken lamps (feedback reads false, drivers see a dark lamp)")
 	for n in LAMP_NAMES:
 		_check(box, "Lamp I_X%s broken" % n, "bk_" + n)
+	box = _tab(tabs, "Detectors / Buttons")
 	_heading(box, "Vehicle detectors")
 	for n in DET_NAMES:
 		_check(box, "I_%s dead (always false)" % n, "dead_" + n)
