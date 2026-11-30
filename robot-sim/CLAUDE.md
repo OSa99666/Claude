@@ -32,3 +32,4 @@ Same pattern as the other simulations (transport-sim for the two-state model, le
 - Holder (eighth round): flipped to the UPSTREAM side of the item (rod at x = -0.67, jaws point +X, holder_vis rotation +90 deg), holder jaws 2.5 x longer (`_gripper_model(..., jaw_scale)`: 0.1 inside the rod + 0.30 visible).  Not run in Godot - user checks.
 - Holder moved closer: rod at x = -0.4 (just clear of the item, rod radius 0.07); the long jaws now run alongside the item sides (tips at x = -0.03).
 - Godot: the panel is tabbed (Robot / Gripper / Holder / Transport, `_tab` helper as in jacket-sim).  Not run in Godot - user checks.
+- CONFIRMED by the user: R_BH01 / R_BH02 are outputs from the robot (sim -> PLC) as implemented, and it works fine with the PLC.
