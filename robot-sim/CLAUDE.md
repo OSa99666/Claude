@@ -20,3 +20,4 @@ Same pattern as the other simulations (transport-sim for the two-state model, le
   arc path, status lamps, processing beam, panel with the PEF parameters/forces.  WRITTEN WITHOUT RUNNING GODOT - the user checks it.
 - Tests: `python -m pytest -q` in `robot-sim` (11 pass).  Never put passwords/tokens in the repo.
 - Godot (user request): the control panel is semi-transparent (`_style_panel()`).
+- Godot (user request): the arm is a 6-axis KUKA-style robot (A1 turret = model rotation, A2/A3 upper arm + forearm, A5 wrist keeps the tool vertical, A4/A6 are visual roll joints held at 0, tool pointing down).  The model is unchanged (2 DOF: rot, ext); `_arm_ik` does the planar 2-link inverse kinematics for the grip point at radius R+0.4, height TOOL_HIGH 1.0 m while travelling and TOOL_LOW 0.3 m near ext 100 % (pickup / drop).  Processing beam goes from the gripper nose to the item in the holder.  Not run in Godot - user checks.

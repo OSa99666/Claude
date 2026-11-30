@@ -22,13 +22,23 @@ var sim_host := ""
 const PIVOT_Y := 0.75
 const R0 := 1.35                    # tip distance with the arm retracted (extension 0 %)
 const R_MAX := 3.35                 # tip distance fully extended (100 %)
+const SHOULDER := Vector3(0.25, 0.45, 0.0)   # A2 axis, relative to the turret (arm_pivot)
+const L1 := 2.0                     # upper arm
+const L2 := 2.0                     # forearm
+const LW := 0.55                    # wrist centre -> grip point (tool pointing down)
+const TOOL_LOW := 0.3               # grip point height at pickup / drop (item mid-height)
+const TOOL_HIGH := 1.0              # grip point height while travelling
 const ITEM_OFF := 0.4               # item centre beyond the gripper tip
 const CONV_Z := 3.75                # transport centre line = item position at the holder
 const STORE_X := -3.75              # item position at the store (pickup)
 const BELT_TOP := 0.14
 
 var arm_pivot := Node3D.new()
-var rod := MeshInstance3D.new()
+var shoulder := Node3D.new()        # A2 (upper arm), A3 (forearm), A5 (wrist) joints of the 6-axis arm
+var elbow := Node3D.new()
+var wrist := Node3D.new()
+var a4_part := Node3D.new()         # A4 / A6 roll joints (visual; the planar motion needs no roll)
+var a6_part := Node3D.new()
 var grip_node := Node3D.new()
 var jaw_a := MeshInstance3D.new()
 var jaw_b := MeshInstance3D.new()
@@ -176,6 +186,22 @@ func _box(size: Vector3, pos: Vector3, mat: Material, parent: Node = null) -> Me
 
 
 
+## Cylinder with its axis along Z (joint axis of the arm), added to `parent`.
+func _arm_cyl(r: float, len: float, pos: Vector3, mat: Material, parent: Node3D) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var m := CylinderMesh.new()
+	m.top_radius = r
+	m.bottom_radius = r
+	m.height = len
+	m.radial_segments = 32
+	mi.mesh = m
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation_degrees = Vector3(90, 0, 0)
+	parent.add_child(mi)
+	return mi
+
+
 func _sphere(r: float, pos: Vector3, mat: Material, parent: Node) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var m := SphereMesh.new()
@@ -307,27 +333,46 @@ func _build_cell() -> void:
 	_cyl(0.6, 0.06, Vector3(0, 0.52, 0), _mat(ORANGE_DARK), Vector3.ZERO)
 	_cyl(0.12, 0.08, Vector3(0, 0.55, 0), steel)
 	state_label = _label3d("", Vector3(0, 1.9, 0), 40)
-	# arm: sleeve (fixed), telescoping rod, gripper at the end; the whole arm turns about the vertical axis
+	# 6-axis arm (KUKA style): A1 turret = arm_pivot (rotates about the vertical axis), A2 shoulder, A3 elbow,
+	# A4 forearm roll, A5 wrist pitch, A6 flange roll; the tool points down.  Motion = inverse kinematics of the
+	# model's rotation / extension, the wrist keeps the tool vertical.
 	arm_pivot.position = Vector3(0, PIVOT_Y, 0)
 	add_child(arm_pivot)
-	_box(Vector3(1.7, 0.26, 0.44), Vector3(0.75, 0.0, 0.0), _mat(ORANGE, 1.0, 0.1), arm_pivot)
-	_box(Vector3(0.5, 0.36, 0.5), Vector3(-0.3, 0.0, 0.0), _mat(ORANGE_DARK, 1.0, 0.1), arm_pivot)             # counterweight
-	var rm := BoxMesh.new()
-	rm.size = Vector3(1.0, 0.2, 0.3)
-	rod.mesh = rm
-	rod.material_override = _mat(ORANGE_DARK, 1.0, 0.2)
-	arm_pivot.add_child(rod)
+	var org := _mat(ORANGE, 1.0, 0.1)
+	var orgd := _mat(ORANGE_DARK, 1.0, 0.2)
+	var blk := _mat(Color(0.18, 0.18, 0.2), 1.0, 0.3)
+	_box(Vector3(0.62, 0.8, 0.8), Vector3(0.0, 0.2, 0.0), org, arm_pivot)                       # turret
+	_box(Vector3(0.5, 0.5, 0.6), Vector3(-0.45, 0.2, 0.0), orgd, arm_pivot)                       # counterweight
+	arm_pivot.add_child(shoulder)
+	shoulder.position = SHOULDER
+	_arm_cyl(0.27, 0.56, Vector3.ZERO, orgd, shoulder)                                              # A2 joint
+	_box(Vector3(L1, 0.3, 0.34), Vector3(L1 / 2.0, 0.0, 0.0), org, shoulder)
+	shoulder.add_child(elbow)
+	elbow.position = Vector3(L1, 0.0, 0.0)
+	_arm_cyl(0.22, 0.5, Vector3.ZERO, orgd, elbow)                                                  # A3 joint
+	_box(Vector3(L2 - 0.5, 0.25, 0.28), Vector3(0.25 + (L2 - 0.5) / 2.0, 0.0, 0.0), org, elbow)
+	elbow.add_child(a4_part)                                                                       # A4: roll in the forearm end
+	a4_part.position = Vector3(L2 - 0.35, 0.0, 0.0)
+	_box(Vector3(0.3, 0.3, 0.3), Vector3.ZERO, blk, a4_part)
+	elbow.add_child(wrist)
+	wrist.position = Vector3(L2, 0.0, 0.0)
+	_arm_cyl(0.16, 0.38, Vector3.ZERO, orgd, wrist)                                                # A5 joint
+	wrist.add_child(a6_part)                                                                       # A6 flange (tool axis = wrist +x)
+	a6_part.position = Vector3(LW - 0.25, 0.0, 0.0)
+	_box(Vector3(LW - 0.25, 0.16, 0.16), Vector3((LW - 0.25) / 2.0 * -1.0 + 0.0, 0.0, 0.0), steel, a6_part)
+	_box(Vector3(0.08, 0.3, 0.3), Vector3(0.04, 0.0, 0.0), blk, a6_part)
+	# gripper: located at the grip point (item centre), pointing down; jaws open / close along the arm's sideways axis
 	arm_pivot.add_child(grip_node)
-	_box(Vector3(0.3, 0.3, 0.36), Vector3(0.1, 0.0, 0.0), steel, grip_node)
+	_box(Vector3(0.3, 0.14, 1.2), Vector3(0.0, 0.28, 0.0), steel, grip_node)
 	for j in [jaw_a, jaw_b]:
 		var jm := BoxMesh.new()
-		jm.size = Vector3(0.4, 0.1, 0.08)
+		jm.size = Vector3(0.4, 0.34, 0.08)
 		(j as MeshInstance3D).mesh = jm
 		(j as MeshInstance3D).material_override = steel
 		grip_node.add_child(j)
 	carried_item = _make_item()
 	remove_child(carried_item)
-	arm_pivot.add_child(carried_item)
+	grip_node.add_child(carried_item)
 	carried_item.position = Vector3(0, -0.15, 0)
 	store_item = _make_item()
 	store_item.position = Vector3(STORE_X, 0.14, 0.0)
@@ -510,6 +555,22 @@ func _argb(c: int) -> Color:
 	return Color8((c >> 16) & 255, (c >> 8) & 255, c & 255)
 
 
+## Two-link inverse kinematics in the arm plane (elbow up).  (wx, wy) = wrist centre relative to the shoulder axis.
+## The wrist joint A5 keeps the tool pointing straight down.
+func _arm_ik(wx: float, wy: float) -> void:
+	var d := clampf(sqrt(wx * wx + wy * wy), 0.3, L1 + L2 - 0.002)
+	var ang := atan2(wy, wx)
+	var c2 := clampf((d * d - L1 * L1 - L2 * L2) / (2.0 * L1 * L2), -1.0, 1.0)
+	var a2 := -acos(c2)
+	var a1 := ang - atan2(L2 * sin(a2), L1 + L2 * cos(a2))
+	var a3 := -PI / 2.0 - a1 - a2
+	shoulder.rotation.z = a1
+	elbow.rotation.z = a2
+	wrist.rotation.z = a3
+	a4_part.rotation.x = 0.0
+	a6_part.rotation.x = 0.0
+
+
 func _process(delta: float) -> void:
 	_camera_keys(delta)
 	while udp.get_available_packet_count() > 0:
@@ -546,17 +607,20 @@ func _process(delta: float) -> void:
 	var has_item := bool(msg.get("has_item", false))
 	var gpos := float(msg["gripper"])
 	var hpos := float(msg["holder"])
-	# arm: direction at 0 deg = -X (store), at 90 deg = +Z (transport); telescoping rod; gripper jaws; carried item
+	# arm: turret direction at 0 deg = -X (store), at 90 deg = +Z (transport); the tool (gripper, item centre) sits at
+	# radius r + ITEM_OFF, high while travelling and low at the pickup / drop position (extension near 100 %)
 	arm_pivot.rotation.y = deg_to_rad(rot) + PI
 	var r := R0 + ext / 100.0 * (R_MAX - R0)
-	rod.scale.x = maxf(r - 0.9, 0.01)
-	rod.position = Vector3(0.9 + (r - 0.9) / 2.0, 0.0, 0.0)
-	grip_node.position = Vector3(r, 0.0, 0.0)
+	var tool_r := r + ITEM_OFF
+	var lift := smoothstep(70.0, 100.0, ext)
+	var tool_y := lerpf(TOOL_HIGH, TOOL_LOW, lift)                  # world height of the grip point
+	grip_node.position = Vector3(tool_r, tool_y - PIVOT_Y, 0.0)
+	_arm_ik(tool_r - SHOULDER.x, tool_y - PIVOT_Y + LW - SHOULDER.y)
 	var hg := 0.5 - 0.19 * gpos
-	jaw_a.position = Vector3(0.35, 0.0, hg)
-	jaw_b.position = Vector3(0.35, 0.0, -hg)
+	jaw_a.position = Vector3(0.0, 0.0, hg)
+	jaw_b.position = Vector3(0.0, 0.0, -hg)
 	carried_item.visible = has_item
-	carried_item.position = Vector3(r + ITEM_OFF, -0.15, 0.0)
+	carried_item.position = Vector3(0, -0.15, 0.0)
 	((carried_item.get_meta("mat")) as StandardMaterial3D).albedo_color = _argb(0xFF400080)
 	var item_ready := (int(cmdd.get("YR", 0)) == 1 or state in [1, 2, 3]) and not has_item
 	store_item.visible = item_ready
@@ -567,9 +631,13 @@ func _process(delta: float) -> void:
 	# processing beam
 	beam.visible = state == 10
 	if beam.visible:
-		var blen := maxf(0.1, (CONV_Z - 0.3) - (r + 0.25))
-		beam.scale = Vector3(1.0, blen, 1.0)
-		beam.position = Vector3(r + 0.25 + blen / 2.0, 0.0, 0.0)
+		# from the gripper nose to the item in the holder (arm_pivot frame: x = outward, y = world - PIVOT_Y)
+		var p0 := Vector3(tool_r + 0.25, tool_y - PIVOT_Y, 0.0)
+		var p1 := Vector3(CONV_Z - 0.3, BELT_TOP + 0.15 - PIVOT_Y, 0.0)
+		var dv := p1 - p0
+		var blen := maxf(0.1, dv.length())
+		var bb := Basis(Quaternion(Vector3.UP, dv / blen)).scaled_local(Vector3(1.0, blen, 1.0))
+		beam.transform = Transform3D(bb, (p0 + p1) / 2.0)
 		beam_mat.emission_energy_multiplier = 1.5 + 1.5 * sin(Time.get_ticks_msec() * 0.03)
 	# transport items: slot nodes follow the item positions (1 tick = 1 cm)
 	for n in item_nodes:
