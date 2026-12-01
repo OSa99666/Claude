@@ -408,7 +408,16 @@ func _build(g: Dictionary) -> void:
 
 	# main conveyor T1: x from 0 to t1_len
 	_box(Vector3(t1_len, 0.06, BELT_W), Vector3(t1_len / 2.0, -0.04, 0), belt_mat)
-	_box(Vector3(t1_len, 0.08, 0.03), Vector3(t1_len / 2.0, 0.0, BELT_W / 2.0 + 0.015), frame_mat)
+	# side frame towards the side conveyors: open where an ejector pushes an item onto a side conveyor (no barrier to push through)
+	var x_cut := 0.0
+	for k in 4:
+		var gx := float(ej[k]) * tm
+		var seg_end := gx - BELT_W / 2.0
+		if seg_end - x_cut > 0.01:
+			_box(Vector3(seg_end - x_cut, 0.08, 0.03), Vector3((x_cut + seg_end) / 2.0, 0.0, BELT_W / 2.0 + 0.015), frame_mat)
+		x_cut = gx + BELT_W / 2.0
+	if t1_len - x_cut > 0.01:
+		_box(Vector3(t1_len - x_cut, 0.08, 0.03), Vector3((x_cut + t1_len) / 2.0, 0.0, BELT_W / 2.0 + 0.015), frame_mat)
 	_box(Vector3(t1_len, 0.08, 0.03), Vector3(t1_len / 2.0, 0.0, -BELT_W / 2.0 - 0.015), frame_mat)
 	belt_info.append({"len": t1_len, "along": Vector3.RIGHT, "origin": Vector3(0, -0.005, 0), "pitch": 0.25})
 	# side conveyors T2..T5
