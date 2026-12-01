@@ -8,8 +8,8 @@ extends Node3D
 ##
 ## Direction 1 = west-east road, direction 2 = north-south road (model x = east, model y = south = Godot z).
 ## Traffic lights show what is really lit (command and lamp not broken); a broken lamp gets an orange diamond.
-## Yellow lamp at a pedestrian light post = request acknowledged by the PLC (I_YPDnA), lit ONLY by that output, orange box = push button pressed,
-## orange loops on the road = vehicle detectors.  I_XF (hardware fault) = box at the top; a collision shows as red cars.
+## Yellow lamp at a pedestrian light post = request acknowledged by the PLC (I_YPDnA), lit ONLY by that output,
+## the push button box on the pole does not light up.  Orange loops on the road = vehicle detectors.  I_XF (hardware fault) = box at the top; a collision shows as red cars.
 ##
 ## Run:  godot --path godot -- [--port 9878] [--cmd-port 9879]
 
@@ -874,10 +874,7 @@ func _process(delta: float) -> void:
 			rm.albedo_color = Color(1.0, 0.85, 0.1) if on2 else Color(1.0, 0.85, 0.1).darkened(0.7)
 			rm.emission_enabled = on2
 			rm.emission = Color(1.0, 0.85, 0.1)
-	for g in btn_nodes:
-		var pressed := bool(btn.get(str(g), false))
-		for bb in btn_nodes[g]:
-			((bb as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.5, 0.1) if pressed else Color(0.45, 0.45, 0.45)
+	# the push button boxes are not lit when pressed: only the yellow lamps (I_YPDnA) light up, and only by the PLC output
 
 	# cars: create / move / remove by id
 	var seen := {}
