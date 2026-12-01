@@ -31,7 +31,7 @@ PLC → simulator (12):
 | `I_YTL2R` `I_YTL2Y` `I_YTL2G` | traffic light direction 2 (north-south) |
 | `I_YPL1R` `I_YPL1G` | pedestrian light direction 1 (red / green) |
 | `I_YPL2R` `I_YPL2G` | pedestrian light direction 2 |
-| `I_YPD1A` `I_YPD2A` | **pedestrian yellow access lamp** (request acknowledged; PLC output that lights the yellow lamp at the pedestrian pole; pedestrians do not press again while it is lit) |
+| `I_YPD1A` `I_YPD2A` | **pedestrian yellow access lamp** (request acknowledged; PLC output that lights the yellow lamp at the pedestrian pole; the lamp is purely a light and mimics the output, it does not influence the pedestrians) |
 
 Simulator → PLC (17):
 
@@ -41,7 +41,7 @@ Simulator → PLC (17):
 | `I_XPL1R/G`, `I_XPL2R/G` | pedestrian light feedback |
 | `I_XTD11` `I_XTD12` | vehicle detector direction 1: arm west / arm east (loop at the stop line, true while a car is on it) |
 | `I_XTD21` `I_XTD22` | vehicle detector direction 2: arm north / arm south |
-| `I_XPD1` `I_XPD2` | **pedestrian push button** group 1 / 2, an output of the simulator to the PLC (the PLC decides about the pedestrian access) (pulse of 0.6 s per press; a waiting pedestrian presses again after 10 s unless `I_YPDnA` is lit) |
+| `I_XPD1` `I_XPD2` | **pedestrian push button** group 1 / 2, an output of the simulator to the PLC (the PLC decides about the pedestrian access) (pulse of 0.6 s per press; a waiting pedestrian presses again every 10 s) |
 | `I_XF` | intersection fault: error in the traffic light **hardware** - true while any lamp is broken (also forced from the panel).  A collision is *not* reported to the PLC |
 
 **Addresses:** the OPC UA variables are identified by tag name, so the simulator does not depend on the %Q/%I addresses.  The list

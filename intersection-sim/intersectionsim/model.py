@@ -290,11 +290,9 @@ class Intersection:
                     self.stats["ped_wait_total"] += q.wait_t
                 else:
                     q.press_t -= dt
-                    if q.press_t <= 0 and not ypd[g]:
+                    if q.press_t <= 0:                    # the yellow access lamp (I_YPDnA) is only a light: it does not influence the pedestrians
                         self.btn_timer[g] = max(self.btn_timer[g], 0.6)
                         q.press_t = 10.0                  # impatient: presses again after 10 s
-                    elif q.press_t <= 0:
-                        q.press_t = 2.0
             elif q.state == "cross":
                 q.u += p.ped_speed * dt / (2 * HALF)
         done = [q for q in self.peds if q.state == "cross" and q.u >= 1.0]

@@ -89,7 +89,7 @@ def test_pedestrian_request_waits_for_green_and_crosses():
     assert m2.stats["peds_crossed"] == 1 and not m2.peds
 
 
-def test_pushbutton_pulse_and_acknowledge():
+def test_pushbutton_pulse_and_the_yellow_lamp_is_only_a_light():
     m = quiet()
     m.add_ped("N", 1)
     seen = False
@@ -97,11 +97,13 @@ def test_pushbutton_pulse_and_acknowledge():
         out = m.step(DT, RED)
         seen = seen or out["PD1"]
     assert seen                                                      # button pressed
-    # acknowledged: no re-press while the request lamp is lit
+    # the yellow access lamp (PD1A) is only a light: the waiting pedestrian presses again after 10 s whether it is lit or not
     m.btn_timer[1] = 0
+    again = False
     for _ in range(int(15 / DT)):
         out = m.step(DT, dict(RED, PD1A=True))
-        assert not out["PD1"]
+        again = again or out["PD1"]
+    assert again
 
 
 def test_car_yields_to_crossing_pedestrian():
