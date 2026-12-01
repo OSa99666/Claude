@@ -8,7 +8,7 @@ extends Node3D
 ##
 ## Direction 1 = west-east road, direction 2 = north-south road (model x = east, model y = south = Godot z).
 ## Traffic lights show what is really lit (command and lamp not broken); a broken lamp gets an orange diamond.
-## Yellow lamp at a pedestrian light post = request acknowledged by the PLC (I_YPDnA), orange box = push button pressed,
+## Yellow lamp at a pedestrian light post = request acknowledged by the PLC (I_YPDnA) or, wired in parallel, the push button itself (0.6 s per press), orange box = push button pressed,
 ## orange loops on the road = vehicle detectors.  I_XF (hardware fault) = box at the top; a collision shows as red cars.
 ##
 ## Run:  godot --path godot -- [--port 9878] [--cmd-port 9879]
@@ -868,7 +868,7 @@ func _process(delta: float) -> void:
 		dm.emission_enabled = on
 		dm.emission = Color(1.0, 0.55, 0.1)
 	for g in req_lamps:
-		var on2 := bool(cmdd.get("PD%dA" % g, false))
+		var on2 := bool(cmdd.get("PD%dA" % g, false)) or bool(btn.get(str(g), false))      # wired in parallel: the PLC output OR the push button (0.6 s pulse)
 		for rl in req_lamps[g]:
 			var rm := (rl as MeshInstance3D).material_override as StandardMaterial3D
 			rm.albedo_color = Color(1.0, 0.85, 0.1) if on2 else Color(1.0, 0.85, 0.1).darkened(0.7)

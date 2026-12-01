@@ -31,7 +31,7 @@ PLC → simulator (12):
 | `I_YTL2R` `I_YTL2Y` `I_YTL2G` | traffic light direction 2 (north-south) |
 | `I_YPL1R` `I_YPL1G` | pedestrian light direction 1 (red / green) |
 | `I_YPL2R` `I_YPL2G` | pedestrian light direction 2 |
-| `I_YPD1A` `I_YPD2A` | **pedestrian yellow access lamp** (request acknowledged; PLC output that lights the yellow lamp at the pedestrian pole; the lamp is purely a light and mimics the output, it does not influence the pedestrians) |
+| `I_YPD1A` `I_YPD2A` | **pedestrian yellow access lamp** (request acknowledged; PLC output that lights the yellow lamp at the pedestrian pole; the lamp is purely a light that does not influence the pedestrians; it is lit by this output **or in parallel by the push button** for the 0.6 s of a press) |
 
 Simulator → PLC (17):
 
