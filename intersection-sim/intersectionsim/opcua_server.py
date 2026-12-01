@@ -2,12 +2,12 @@
 
 PLC -> simulator (12):  I_YTL1R/Y/G, I_YTL2R/Y/G   traffic lights direction 1 / 2 (red, yellow, green)
                         I_YPL1R/G, I_YPL2R/G       pedestrian lights direction 1 / 2 (red, green)
-                        I_YPD1A, I_YPD2A           pedestrian request acknowledged (lamp at the push button)
+                        I_YPD1A, I_YPD2A           pedestrian yellow access lamp (request acknowledged, lamp at the push button; PLC output)
 simulator -> PLC (17):  I_XTL1R/Y/G, I_XTL2R/Y/G   traffic light feedback (lamp really lit; a broken lamp reads false)
                         I_XPL1R/G, I_XPL2R/G       pedestrian light feedback
                         I_XTD11, I_XTD12           vehicle detectors direction 1 (arm W, arm E)
                         I_XTD21, I_XTD22           vehicle detectors direction 2 (arm N, arm S)
-                        I_XPD1, I_XPD2             pedestrian push buttons
+                        I_XPD1, I_XPD2             pedestrian push buttons (simulator output to the PLC)
                         I_XF                       intersection fault: hardware error of the traffic light system (broken lamp)
 Internal short names (used by the model) are the tag without the ``I_Y`` / ``I_X`` prefix and the lamp/detector part:
 ``TL1R`` ... ``PL2G``, ``PD1A``/``PD2A`` (outputs), ``XTD11`` ... ``PD1``/``PD2``, ``F`` (inputs).

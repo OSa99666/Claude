@@ -22,3 +22,4 @@ Same pattern as the other sims (`../level-sim` is the closest: Bool/Int IO, mock
 - CONFIRMED by the user: the window title reads correctly with the re-applied title (PLC Controlled).
 - Godot (user request): the control panel is tabbed (Traffic / Hardware + Scoreboard / Lamps / Detectors + Buttons), `_tab` helper as in jacket-sim.  Not run in Godot - user checks.
 - Scene can be hosted by the one-window viewer `../godot-all` (copied by its tools/sync.py): `_set_window_title` returns if the node has meta "embedded"; `port` / `cmd_port` are set by the viewer before `_ready`.
+- CONFIRMED by the user: pedestrian access is controlled by the PLC.  I_XPD1/I_XPD2 = pedestrian push buttons (simulator -> PLC); I_YPD1A/I_YPD2A = the pedestrian yellow access lamp (PLC -> simulator).  This is how it was already implemented; only the tag descriptions (manifest, README, server docstring) were reworded.
