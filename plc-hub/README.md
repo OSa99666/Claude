@@ -31,6 +31,10 @@ clients.
 * **"PLC connected":** the hub counts the OPC UA sessions that are not simulations (the simulations identify themselves by the
   session name `plchub-sim:<name>`); `Hub/PlcClients` (ns=3) is what the simulations use for their "no PLC" behaviour (e.g. the
   table levels itself).  Any other OPC UA client (UaExpert ...) counts as a PLC client too.
+* **Outdated hub:** the hub publishes a fingerprint of its tag list (`Hub/ManifestSignature`).  A simulation that starts against a hub with
+  another fingerprint (the hub was started before the tag list changed, e.g. before an update added tags - the PLC then does not see the new
+  tags) stops that hub when no simulation is running on it (`Hub/Shutdown`) and starts a current one; if simulations are running on it, it
+  refuses with a message (stop all simulations and wait for the stop delay, or `pkill -f plchub.hub`).  `python -m plchub.status` warns about an outdated hub.
 * **Diagnostics (ns=3, `urn:plcdemo:hub`):** `Hub/PlcClients`, `Hub/<sim>/Alive`, `Hub/<sim>/Heartbeat`.
   `python -m plchub.status` prints them; the log is `logs/hub.log` (alive simulations, PLC clients, subscription statistics).
 * **Update rate:** `publishing_interval_cap_ms = 20` as before (a PLC client that asks for 1000 ms is served every 20 ms).  One data

@@ -21,6 +21,13 @@ async def main():
         idx = await c.get_namespace_index(cfg["namespace_uri"])
         didx = await c.get_namespace_index(cfg["diag_namespace_uri"])
         n = await c.get_node(ua.NodeId("PlcClients", didx)).read_value()
+        try:
+            from .manifest import signature
+            sig = await c.get_node(ua.NodeId("ManifestSignature", didx)).read_value()
+            if sig != signature():
+                print("!! the running hub has an OUTDATED tag list (signature %s, expected %s): restart it (stop all simulations, wait for the stop delay)" % (sig, signature()))
+        except Exception:
+            print("!! the running hub has an OUTDATED tag list (no signature): restart it (stop all simulations, wait for the stop delay)")
         print("hub on %s   namespaces ns=%d / diagnostics ns=%d   PLC clients: %d" % (config.url(cfg), idx, didx, n))
         for sim, spec in MANIFEST.items():
             alive = await c.get_node(ua.NodeId(sim + ".Alive", didx)).read_value()

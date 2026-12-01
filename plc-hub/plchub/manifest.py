@@ -193,3 +193,11 @@ def all_tags() -> dict:
                     raise ValueError("duplicate tag %s (%s and %s)" % (tag, tags[tag][0], sim))
                 tags[tag] = (sim, direction, vt, descr)
     return tags
+
+
+def signature() -> str:
+    """Short fingerprint of the tag list (names, types, directions).  The hub publishes it (``Hub/ManifestSignature``); a simulation that starts
+    against a hub with a different signature (a hub started before the tag list changed) has it replaced."""
+    import hashlib
+    items = sorted((tag, sim, direction, vt) for tag, (sim, direction, vt, _d) in all_tags().items())
+    return hashlib.sha1(repr(items).encode()).hexdigest()[:12]

@@ -19,7 +19,7 @@ import time
 from asyncua import Server, ua
 
 from . import config, subscription_tweaks
-from .manifest import MANIFEST
+from .manifest import MANIFEST, signature
 
 log = logging.getLogger("hub")
 
@@ -82,6 +82,9 @@ class Hub:
                     self.nodes[tag] = n
         diag = await s.nodes.objects.add_folder(didx, "Hub")
         self.plc_node = await diag.add_variable(ua.NodeId("PlcClients", didx), "PlcClients", 0, varianttype=ua.VariantType.Int32)
+        await diag.add_variable(ua.NodeId("ManifestSignature", didx), "ManifestSignature", signature(), varianttype=ua.VariantType.String)
+        self.shutdown_node = await diag.add_variable(ua.NodeId("Shutdown", didx), "Shutdown", False, varianttype=ua.VariantType.Boolean)
+        await self.shutdown_node.set_writable()          # a newer simulation asks an idle, outdated hub to stop (see launcher.ensure_hub)
         for sim in MANIFEST:
             f = await diag.add_folder(didx, sim)
             alive = await f.add_variable(ua.NodeId(sim + ".Alive", didx), "Alive", False, varianttype=ua.VariantType.Boolean)
@@ -152,6 +155,12 @@ class Hub:
                 self._plc_clients = n
                 await self.plc_node.write_value(ua.DataValue(ua.Variant(n, ua.VariantType.Int32)))
                 log.info("PLC clients connected: %d", n)
+            if await self.shutdown_node.read_value():
+                if any(self.alive.values()):
+                    await self.shutdown_node.write_value(False)       # simulations are running on this hub: refuse
+                else:
+                    log.info("shutdown requested (tag list changed) and no simulation is running: stopping the hub")
+                    self._stop.set()
             if any(self.alive.values()):
                 idle_since = None
             else:

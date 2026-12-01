@@ -173,3 +173,26 @@ def test_foreign_server_on_the_port_is_not_mistaken_for_the_hub():
         finally:
             await srv.stop()
     asyncio.run(scenario())
+
+
+def test_outdated_hub_is_replaced_when_no_simulation_runs_on_it():
+    """A hub that was started before the tag list changed (different signature) is stopped and replaced by a current one."""
+    async def scenario():
+        cfg = config.merge(CFG)
+        await launcher.ensure_hub(cfg)
+        c, idx = await plc()
+        didx = await c.get_namespace_index(cfg["diag_namespace_uri"])
+        from plchub.manifest import signature
+        assert await c.get_node(ua.NodeId("ManifestSignature", didx)).read_value() == signature()
+        await c.disconnect()
+        real = launcher.local_signature
+        launcher.local_signature = lambda: "a-newer-tag-list"                 # the simulation knows a newer tag list than the running hub
+        try:
+            await launcher.ensure_hub(cfg)                                    # stops the idle outdated hub and starts a new one
+        finally:
+            launcher.local_signature = real
+        c, idx = await plc()                                                  # a fresh hub: its shutdown flag is back to False
+        didx = await c.get_namespace_index(cfg["diag_namespace_uri"])
+        assert await c.get_node(ua.NodeId("Shutdown", didx)).read_value() is False
+        await c.disconnect()
+    asyncio.run(scenario())
