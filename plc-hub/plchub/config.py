@@ -19,6 +19,7 @@ DEFAULTS = {
     "log_file": "logs/hub.log",
 }
 
+MOCK_MARK = "plchub-mock:"        # prefix of the OPC UA session name of a mock PLC (+ simulation name): while it is connected, other clients cannot write that simulation's PLC tags
 SIM_MARK = "plchub-sim:"          # prefix of the OPC UA session name of every simulation (hub tells simulations and PLC apart)
 
 

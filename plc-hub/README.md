@@ -31,6 +31,10 @@ clients.
 * **"PLC connected":** the hub counts the OPC UA sessions that are not simulations (the simulations identify themselves by the
   session name `plchub-sim:<name>`); `Hub/PlcClients` (ns=3) is what the simulations use for their "no PLC" behaviour (e.g. the
   table levels itself).  Any other OPC UA client (UaExpert ...) counts as a PLC client too.
+* **Mock PLC wins:** a mock PLC (`run.sh` without `--no-mock`) connects with the session name `plchub-mock:<sim>`.  While it is connected the hub
+  refuses the writes of every other client (a real PLC) to that simulation's PLC -> sim tags (`BadUserAccessDenied`, one warning in `logs/hub.log`),
+  so the mock and a real PLC cannot fight over the same tags (the symptom was flashing command LEDs).  Without a mock the PLC writes as usual;
+  other simulations on the hub are not affected.  Start with `--no-mock` for the real PLC.
 * **Outdated hub:** the hub publishes a fingerprint of its tag list (`Hub/ManifestSignature`).  A simulation that starts against a hub with
   another fingerprint (the hub was started before the tag list changed, e.g. before an update added tags - the PLC then does not see the new
   tags) stops that hub when no simulation is running on it (`Hub/Shutdown`) and starts a current one; if simulations are running on it, it

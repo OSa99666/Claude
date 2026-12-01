@@ -49,7 +49,7 @@ class PI:
 
 
 async def run(url: str, namespace: str, mode: str, setpoint: float, raw_full: float, open_pct: float = 60.0, duration: float | None = None):
-    async with Client(url) as c:
+    async with mock_support.client(url, "level") as c:
         idx = await c.get_namespace_index(namespace)
         N = lambda n: c.get_node(ua.NodeId(n, idx))
         nodes = {n: N(n) for n in ("T_FCV10", "T_LT10", "T_LSH10", "T_LSL10")}

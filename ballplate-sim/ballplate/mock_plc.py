@@ -60,7 +60,7 @@ async def main_async(a):
     url = a.url or url0
     ctl = {"x": CascadePD(ki=0.15), "y": CascadePD(ki=0.15)}
     dt = 0.01
-    async with Client(url) as c:
+    async with mock_support.client(url, "ballplate") as c:
         idx = await c.get_namespace_index(ns_uri)
         def node(name):
             return c.get_node(ua.NodeId(name, idx))

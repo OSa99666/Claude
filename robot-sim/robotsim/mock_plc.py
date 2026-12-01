@@ -21,7 +21,7 @@ log = logging.getLogger("mock_plc")
 
 
 async def run(url: str, namespace: str, duration: float | None = None):
-    async with Client(url) as c:
+    async with mock_support.client(url, "robot") as c:
         idx = await c.get_namespace_index(namespace)
         N = lambda n: c.get_node(ua.NodeId(n, idx))
         plc = CellPlc()

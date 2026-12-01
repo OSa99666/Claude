@@ -32,6 +32,9 @@ def _bad(vt_name: str) -> ua.DataValue:
     return ua.DataValue(ua.Variant(DEFAULT[vt_name], VT[vt_name]), ua.StatusCode(ua.StatusCodes.BadNoCommunication))
 
 
+_HUB = None            # the running Hub (the write guard below needs it)
+
+
 def _install_session_name_patch():
     """Remember the client's session name on the server side (asyncua does not), to tell simulations from the PLC."""
     from asyncua.server.internal_session import InternalSession
@@ -44,6 +47,34 @@ def _install_session_name_patch():
         return await orig(self, params, sockname)
 
     InternalSession.create_session = create_session
+    orig_write = InternalSession.write
+
+    async def write(self, params):
+        """Write guard: while the mock PLC of a simulation is connected, writes of other clients to that simulation's PLC -> sim tags are refused."""
+        hub = _HUB
+        name = getattr(self, "client_session_name", "")
+        if hub is None or not getattr(self, "external", False) or name.startswith(config.SIM_MARK):
+            return await orig_write(self, params)
+        keep, refused = [], {}
+        for i, wv in enumerate(params.NodesToWrite):
+            sim = hub.plc_tag_sim.get(wv.NodeId.Identifier) if wv.NodeId.NamespaceIndex == hub.ns_index else None
+            if sim and not name.startswith(config.MOCK_MARK + sim) and hub.mock_active(sim):
+                refused[i] = sim
+            else:
+                keep.append((i, wv))
+        if not refused:
+            return await orig_write(self, params)
+        for sim in set(refused.values()):
+            hub.note_refused(sim, name)
+        results = [ua.StatusCode(ua.StatusCodes.BadUserAccessDenied)] * len(params.NodesToWrite)
+        if keep:
+            sub = ua.WriteParameters()
+            sub.NodesToWrite = [wv for _, wv in keep]
+            for (i, _), r in zip(keep, await orig_write(self, sub)):
+                results[i] = r
+        return results
+
+    InternalSession.write = write
     InternalSession._plchub_patched = True
 
 
@@ -52,6 +83,9 @@ class Hub:
         self.cfg = cfg
         self.server: Server | None = None
         self.nodes: dict[str, object] = {}            # tag -> node (ns=2)
+        self.plc_tag_sim: dict[str, str] = {tag: sim for sim, spec in MANIFEST.items() for tag in spec["plc_to_sim"]}
+        self._refused_logged: set = set()
+        self.ns_index = -1
         self.sim_nodes: dict[str, dict] = {}          # sim -> {"alive": node, "hb": node}
         self.plc_node = None
         self.alive: dict[str, bool] = {s: False for s in MANIFEST}
@@ -64,6 +98,8 @@ class Hub:
 
     async def start(self):
         subscription_tweaks.apply(float(self.cfg["publishing_interval_cap_ms"] or 0))
+        global _HUB
+        _HUB = self
         _install_session_name_patch()
         s = Server()
         await s.init()
@@ -119,6 +155,21 @@ class Hub:
         for tag, (vt, _) in MANIFEST[sim]["sim_to_plc"].items():
             await self._set_value_keep(self.nodes[tag], _bad(vt))
         await self.sim_nodes[sim]["alive"].write_value(False)
+
+    def mock_active(self, sim: str) -> bool:
+        """Is the mock PLC of this simulation connected?"""
+        want = config.MOCK_MARK + sim
+        for sess in list(self.server.iserver._external_sessions.values()):
+            if sess.state.name == "Activated" and getattr(sess, "client_session_name", "").startswith(want):
+                return True
+        return False
+
+    def note_refused(self, sim: str, client_name: str):
+        key = (sim, client_name)
+        if key not in self._refused_logged:
+            self._refused_logged.add(key)
+            log.warning("a PLC client (%s) writes to the tags of %s while its mock PLC is connected: those writes are refused (the mock wins)",
+                        client_name or "unnamed", sim)
 
     def plc_clients(self) -> int:
         n = 0

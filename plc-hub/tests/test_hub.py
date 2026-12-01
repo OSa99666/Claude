@@ -196,3 +196,39 @@ def test_outdated_hub_is_replaced_when_no_simulation_runs_on_it():
         assert await c.get_node(ua.NodeId("Shutdown", didx)).read_value() is False
         await c.disconnect()
     asyncio.run(scenario())
+
+
+def test_mock_plc_wins_over_a_real_plc_writing_the_same_tags():
+    """While the mock PLC of a simulation is connected, other clients (a real PLC) cannot write that simulation's PLC -> sim tags."""
+    async def scenario():
+        cfg = config.merge(CFG)
+        await launcher.ensure_hub(cfg)
+        s = link("level")
+        await s.start()
+        mock = Client(config.url(cfg))
+        mock.description = config.MOCK_MARK + "level"
+        await mock.connect()
+        real, idx = await plc()
+        try:
+            tag = lambda c: c.get_node(ua.NodeId("T_FCV10", idx))
+            await tag(mock).write_value(ua.DataValue(ua.Variant(111, ua.VariantType.Int16)))
+            await wait_for(lambda: _val_is(real, idx, "T_FCV10", 111))
+            try:
+                await tag(real).write_value(ua.DataValue(ua.Variant(222, ua.VariantType.Int16)))
+                raise AssertionError("the real PLC must be refused while the mock is connected")
+            except ua.UaStatusCodeError as e:
+                assert "BadUserAccessDenied" in str(e)
+            await asyncio.sleep(0.3)
+            assert (await dv(real, idx, "T_FCV10")).Value.Value == 111              # the mock's value stays
+            await mock.disconnect()
+            await asyncio.sleep(0.3)
+            await tag(real).write_value(ua.DataValue(ua.Variant(222, ua.VariantType.Int16)))   # mock gone: the real PLC may write again
+            await wait_for(lambda: _val_is(real, idx, "T_FCV10", 222))
+        finally:
+            await real.disconnect()
+            await s.stop()
+    asyncio.run(scenario())
+
+
+async def _val_is(c, idx, tag, v):
+    return (await dv(c, idx, tag)).Value.Value == v

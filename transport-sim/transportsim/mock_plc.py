@@ -93,7 +93,7 @@ class Sorter:
 async def run(url: str, namespace: str, speed: int | None):
     sp = (24000, 20000, 20000, 20000, 20000) if speed is None else (speed,) * 5
     sorter = Sorter(sp)
-    async with Client(url) as c:
+    async with mock_support.client(url, "transport") as c:
         idx = await c.get_namespace_index(namespace)
         N = lambda n: c.get_node(ua.NodeId(n, idx))
         in_names = list(SIM_BOOL) + ["T_XCQ"]

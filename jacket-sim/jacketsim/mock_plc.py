@@ -54,7 +54,7 @@ class Controller:
 
 
 async def run(url: str, namespace: str, temp_sp: float, level_sp: float, steps_s: float = 0.0, duration: float | None = None):
-    async with Client(url) as c:
+    async with mock_support.client(url, "jacket") as c:
         idx = await c.get_namespace_index(namespace)
         N = lambda n: c.get_node(ua.NodeId(n, idx))
         ctl = Controller(temp_sp, level_sp)

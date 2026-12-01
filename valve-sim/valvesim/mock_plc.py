@@ -19,7 +19,7 @@ log = logging.getLogger("mock_plc")
 
 
 async def run(url: str, namespace: str, hold_s: float, once: bool = False):
-    async with Client(url) as c:
+    async with mock_support.client(url, "valve") as c:
         idx = await c.get_namespace_index(namespace)
         N = lambda n: c.get_node(ua.NodeId(n, idx))
         B = lambda v: ua.DataValue(ua.Variant(v, ua.VariantType.Boolean))

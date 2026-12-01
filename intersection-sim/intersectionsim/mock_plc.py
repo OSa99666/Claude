@@ -64,7 +64,7 @@ class FixedTime:
 
 
 async def run(url: str, namespace: str, green: float, duration: float | None = None):
-    async with Client(url) as c:
+    async with mock_support.client(url, "intersection") as c:
         idx = await c.get_namespace_index(namespace)
         N = lambda n: c.get_node(ua.NodeId(n, idx))
         ctrl = FixedTime(green=green)
