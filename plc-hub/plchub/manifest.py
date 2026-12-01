@@ -152,6 +152,8 @@ MANIFEST = {
         "sim_to_plc": {
             "M_XG01": ("Int16", "Process value: temperature (0-32767 = 20-120 degC)"),
             "M_XG02": ("Int16", "Process value: level (0-32767 = 0.1-0.9 m)"),
+            "M_XG01D": ("Int16", "Process value: heater disturbance (0-32767 = 0-100 %)"),
+            "M_XG02D": ("Int16", "Process value: level disturbance (0-32767 = 0-1)"),
         },
     },
     "robot": {

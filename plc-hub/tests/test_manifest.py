@@ -4,9 +4,9 @@ from plchub.manifest import MANIFEST, all_tags
 
 def test_unique_and_counts():
     tags = all_tags()
-    assert len(tags) == 112
+    assert len(tags) == 114
     assert {s: (len(v["plc_to_sim"]), len(v["sim_to_plc"])) for s, v in MANIFEST.items()} == {
-        "ballplate": (2, 6), "valve": (2, 2), "transport": (18, 28), "level": (1, 4), "intersection": (12, 17), "jacket": (2, 2), "robot": (7, 9)}
+        "ballplate": (2, 6), "valve": (2, 2), "transport": (18, 28), "level": (1, 4), "intersection": (12, 17), "jacket": (2, 4), "robot": (7, 9)}
 
 
 def test_matches_simulations():

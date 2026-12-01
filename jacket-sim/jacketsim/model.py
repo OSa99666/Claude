@@ -34,6 +34,7 @@ X_INIT = [70.0, 60.0, 0.5, 20.0]
 U_HIGH, U_LOW = [100.0, 1.0], [0.0, 0.0]          # engineering range of the two control inputs (PXHR / PXLR)
 Y_HIGH, Y_LOW = [120.0, 0.9], [20.0, 0.1]         # engineering range of the two process values (PYHR / PYLR)
 RAW_HIGH, RAW_LOW = 32767.0, 0.0                  # raw range (PXHRR / PXLRR, PYHRR / PYLRR)
+D_HIGH = [100.0, 1.0]                              # disturbance scaling M_XG01D / M_XG02D: raw 0..32767 = 0..100 (heater) / 0..1 (level)
 
 
 def raw_to_u(raw: float, i: int) -> float:
@@ -47,6 +48,13 @@ def y_to_raw(y: float, i: int) -> int:
     v = (RAW_HIGH - RAW_LOW) / (Y_HIGH[i] - Y_LOW[i]) * (y - Y_LOW[i]) + RAW_LOW
     v = min(RAW_HIGH, max(RAW_LOW, v))
     return int(math.floor(v + 0.5))
+
+
+def d_to_raw(d: float, i: int) -> int:
+    """Disturbance value (heater 0..100, level 0..1 per raw range 0..32767) -> raw Int16.  Linear, so a negative disturbance gives a
+    negative raw value; saturates at the Int16 limits."""
+    v = RAW_HIGH / D_HIGH[i] * d
+    return int(min(32767.0, max(-32768.0, math.floor(v + 0.5))))
 
 
 @dataclass
@@ -73,6 +81,7 @@ class JacketTank:
         self.x = list(X_INIT)
         self.u = [0.0, 0.0]               # inputs as used at the last sample (engineering units)
         self.d = [0.0, 0.0]
+        self.raw_d = [0, 0]               # disturbance raw words (M_XG01D / M_XG02D): the live values of every cycle, not held per sample
         self.acc = 0.0
         self.t = 0.0
         self.samples = 0
@@ -141,6 +150,7 @@ class JacketTank:
             d2 += self.d2_pulse
             self.d2_pulse_left -= dt
         self.d = [d1, d2]
+        self.raw_d = [d_to_raw(d1, 0), d_to_raw(d2, 1)]
         self.t += dt
         if p.hold:
             return

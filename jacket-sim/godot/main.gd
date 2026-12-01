@@ -581,6 +581,7 @@ func _process(delta: float) -> void:
 	var d: Array = msg["d"]
 	var raw_in: Array = msg["raw_in"]
 	var raw_out: Array = msg["raw_out"]
+	var raw_d: Array = msg.get("raw_d", [0, 0])
 	var p: Dictionary = msg.get("params", {})
 	var temp := float(x[0])
 	var wall := float(x[1])
@@ -621,10 +622,10 @@ func _process(delta: float) -> void:
 	heater_label.text = "heater %.0f %%   (M_YR01)" % float(u[0])
 
 	var src := "manual override" if bool(msg.get("manual", false)) else ("PLC" if bool(msg.get("plc", false)) else "no PLC - heater off, no inflow")
-	hud.text = "temperature %.1f degC  (measured %.1f, M_XG01 = %d)\nlevel %.3f m  (measured %.3f, M_XG02 = %d)\nheater %.1f %%  (M_YR01 = %d)   inflow %.3f  (M_YR02 = %d)   [%s]\nstates x1..x4: %.1f  %.1f  %.3f  %.1f      d1 %.1f   d2 %.2f      OPC UA clients: %d\nsample %d (PTSDT %.2f s)" % [
+	hud.text = "temperature %.1f degC  (measured %.1f, M_XG01 = %d)\nlevel %.3f m  (measured %.3f, M_XG02 = %d)\nheater %.1f %%  (M_YR01 = %d)   inflow %.3f  (M_YR02 = %d)   [%s]\nstates x1..x4: %.1f  %.1f  %.3f  %.1f      d1 %.1f   d2 %.2f   (M_XG01D = %d, M_XG02D = %d)      OPC UA clients: %d\nsample %d (PTSDT %.2f s)" % [
 		float(y[0]), float(ym[0]), int(raw_out[0]), float(y[1]), float(ym[1]), int(raw_out[1]),
 		float(u[0]), int(raw_in[0]), float(u[1]), int(raw_in[1]), src,
-		float(x[0]), float(x[1]), float(x[2]), float(x[3]), float(d[0]), float(d[1]), int(msg.get("clients", 0)),
+		float(x[0]), float(x[1]), float(x[2]), float(x[3]), float(d[0]), float(d[1]), int(raw_d[0]), int(raw_d[1]), int(msg.get("clients", 0)),
 		int(msg.get("samples", 0)), float(p.get("sample_time_s", 1.0))]
 
 

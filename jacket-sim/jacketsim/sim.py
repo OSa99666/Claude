@@ -87,7 +87,7 @@ class Simulator:
         params = {k: getattr(p, k) for k in FLOAT_KEYS}
         params.update(dead_time_samples=p.dead_time_samples, freeze_sensors=p.freeze_sensors, hold=p.hold, d1=self.d[0], d2=self.d[1],
                       manual_on=self.manual_on, manual_heater=self.manual_heater, manual_inflow=self.manual_inflow)
-        msg = {"t": round(self.t, 3), "x": m.x, "y": m.y_true, "ym": m.y_meas, "raw_out": m.raw, "raw_in": list(self.raw_in),
+        msg = {"t": round(self.t, 3), "x": m.x, "y": m.y_true, "ym": m.y_meas, "raw_out": m.raw, "raw_d": m.raw_d, "raw_in": list(self.raw_in),
                "u": m.u, "d": m.d, "samples": m.samples, "plc": self.clients > 0, "clients": self.clients,
                "manual": self.manual_on, "params": params}
         try:
@@ -106,7 +106,7 @@ class Simulator:
             r1, r2 = self.raw_in
         self.model.step(self.cycle, r1, r2, self.d[0], self.d[1])
         self.t += self.cycle
-        await self.server.write_outputs(*self.model.raw)
+        await self.server.write_outputs(*self.model.raw, *self.model.raw_d)
         self.send_visual()
 
     async def run(self):

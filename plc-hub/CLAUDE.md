@@ -7,7 +7,7 @@ Shared hub package (not copied into each simulation).
 
 - Design chosen after a prototype measurement (see README): hub = separate detached process (NOT inside the first simulation, whose exit
   would kill the PLC connection), simulations = OPC UA clients via `plchub.client.HubLink` with decoupled I/O task.
-- `plchub/manifest.py` is the single tag list (112 tags, generated once from the simulations' own lists; test keeps them equal).
+- `plchub/manifest.py` is the single tag list (114 tags, generated once from the simulations' own lists; test keeps them equal).
 - Diagnostics in ns=3.  Bad-quality default values are stored directly in the address space (asyncua nulls bad values otherwise).
 - Simulations: `[opcua] mode = "hub"|"standalone"`; each simulation's `opcua_server.py` has both paths (`HubNode` stand-ins make the
   existing read/write code work unchanged).  Mock PLCs: `plchub.config.plc_target(cfg)` + `plchub.mock_support.tolerate_bad_quality()`.

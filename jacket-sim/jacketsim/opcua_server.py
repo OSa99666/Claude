@@ -4,6 +4,8 @@
                                                M_YR02  control value: inflow / level (0..32767 = 0..1.0)
     written by the simulator (-> PLC)          M_XG01  process value: temperature    (0..32767 = 20..120 degC)
                                                M_XG02  process value: level          (0..32767 = 0.1..0.9 m)
+                                               M_XG01D heater disturbance            (0..32767 = 0..100 %, signed: negative values allowed)
+                                               M_XG02D level disturbance             (0..32767 = 0..1,      signed: negative values allowed)
 
 Default mode "hub": the tags live on the common OPC UA server (plc-hub).  Mode "standalone": own server.
 """
@@ -21,7 +23,9 @@ FOLDER = "JacketTank"
 PLC_TO_SIM = {"M_YR01": "Control value: heater power (0-32767 = 0-100 %)",
               "M_YR02": "Control value: level / inflow (0-32767 = 0-1.0)"}
 SIM_TO_PLC = {"M_XG01": "Process value: temperature (0-32767 = 20-120 degC)",
-              "M_XG02": "Process value: level (0-32767 = 0.1-0.9 m)"}
+              "M_XG02": "Process value: level (0-32767 = 0.1-0.9 m)",
+              "M_XG01D": "Process value: heater disturbance (0-32767 = 0-100 %)",
+              "M_XG02D": "Process value: level disturbance (0-32767 = 0-1)"}
 
 
 class _Users:
@@ -92,9 +96,9 @@ class SimServer:
         b = await self.nodes["M_YR02"].read_value()
         return int(a), int(b)
 
-    async def write_outputs(self, raw1: int, raw2: int):
+    async def write_outputs(self, raw1: int, raw2: int, raw_d1: int = 0, raw_d2: int = 0):
         """Write only changed values (a subscription reports changes anyway)."""
-        for name, val in (("M_XG01", int(raw1)), ("M_XG02", int(raw2))):
+        for name, val in (("M_XG01", int(raw1)), ("M_XG02", int(raw2)), ("M_XG01D", int(raw_d1)), ("M_XG02D", int(raw_d2))):
             if self._last.get(name) != val:
                 await self.nodes[name].write_value(ua.DataValue(ua.Variant(val, ua.VariantType.Int16)))
                 self._last[name] = val

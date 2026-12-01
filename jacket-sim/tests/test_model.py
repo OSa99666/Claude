@@ -143,3 +143,16 @@ def test_two_pi_loops_settle_on_both_setpoints_and_reject_a_disturbance():
         raw1, raw2 = c.step(m.raw[0], m.raw[1], 1.0)
         m.step(1.0, raw1, raw2, 0.0, 0.0 if k < 300 else 0.15)           # level disturbance from k = 300
     assert abs(m.y_true[0] - 80.0) < 0.2 and abs(m.y_true[1] - 0.6) < 0.01
+
+
+def test_disturbance_words_are_scaled_live_and_signed():
+    from jacketsim.model import JacketTank, d_to_raw
+    assert d_to_raw(100.0, 0) == 32767 and d_to_raw(50.0, 0) == 16384 and d_to_raw(0.0, 0) == 0     # heater 0..100 %
+    assert d_to_raw(1.0, 1) == 32767 and d_to_raw(0.2, 1) == 6553                                   # level 0..1
+    assert d_to_raw(-0.2, 1) == -6553 and d_to_raw(500.0, 0) == 32767 and d_to_raw(-9.0, 1) == -32768   # signed, saturating
+    m = JacketTank(seed=1)
+    m.step(0.01, 0, 0, d1=25.0, d2=0.0)
+    assert m.raw_d == [8192, 0]                                       # live value of this cycle (not held for the 1 s sample)
+    m.pulse_d2(0.5, 1.0)
+    m.step(0.01, 0, 0, d1=0.0, d2=0.0)
+    assert m.raw_d == [0, 16384]                                      # a running d2 pulse is included

@@ -21,6 +21,8 @@ view shows the tank, jacket and heater, with a scope and a panel with test aids.
 | `M_YR02` | PLC → sim | 0..1.0 | control value **level / inflow** u2 (limited 0..1) |
 | `M_XG01` | sim → PLC | 20..120 °C | process value **temperature** y1 = x1 |
 | `M_XG02` | sim → PLC | 0.1..0.9 m | process value **level** y2 = x3 |
+| `M_XG01D` | sim → PLC | 0..100 % | **heater disturbance** d1 (the live value of every 10 ms cycle, not held per sample; signed: a negative disturbance gives a negative raw word, saturates at Int16) |
+| `M_XG02D` | sim → PLC | 0..1 | **level disturbance** d2 incl. a running pulse (same rules; positive drains the tank) |
 
 Scaling as in the CODESYS block (`PXHR/PXLR`, `PYHR/PYLR`, raw range 0..32767); values outside the range are clamped.
 The addresses supplied for the PLC are `M_YR01`/`M_YR02` both `%QW260` and `M_XG01`/`M_XG02` both `%IW260` - presumably

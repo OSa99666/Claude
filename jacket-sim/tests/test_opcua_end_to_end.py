@@ -39,7 +39,7 @@ async def scenario():
         idx = await c.get_namespace_index(cfg["opcua"]["namespace_uri"])
         N = lambda n: c.get_node(ua.NodeId(n, idx))
         I = lambda v: ua.DataValue(ua.Variant(v, ua.VariantType.Int16))
-        for n in ("M_YR01", "M_YR02", "M_XG01", "M_XG02"):
+        for n in ("M_YR01", "M_YR02", "M_XG01", "M_XG02", "M_XG01D", "M_XG02D"):
             assert await N(n).read_data_type_as_variant_type() == ua.VariantType.Int16
         rd = lambda n: N(n).read_value()
 

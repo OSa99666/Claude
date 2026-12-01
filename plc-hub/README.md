@@ -1,7 +1,7 @@
 # plc-hub - the common OPC UA server of all simulations
 
 One OPC UA server for **all seven simulations** (`ballplate-sim`, `valve-sim`, `transport-sim`, `level-sim`, `intersection-sim`, `jacket-sim`, `robot-sim`):
-**port 4840**, all 112 tags in **namespace ns=2** (`urn:plcdemo:simulation`, string node ids = the PLC tag names).  The PLC needs
+**port 4840**, all 114 tags in **namespace ns=2** (`urn:plcdemo:simulation`, string node ids = the PLC tag names).  The PLC needs
 **one** data source connection; the simulations are started separately, each in its own process, and talk to the hub as OPC UA
 clients.
 
@@ -9,7 +9,7 @@ clients.
  PLC (CODESYS, ONE OPC UA client)        Linux PC
 ┌────────────────────┐  OPC UA 4840  ┌──────────────────────────┐   OPC UA (localhost)   ┌──────────────────────┐
 │ Data Source Manager│──────────────►│ plc-hub  (own process)   │◄──────────────────────►│ ballplate-sim        │
-└────────────────────┘               │ ns=2: 112 tags            │◄──────────────────────►│ valve-sim            │
+└────────────────────┘               │ ns=2: 114 tags            │◄──────────────────────►│ valve-sim            │
                                      │ ns=3: diagnostics        │◄──────────────────────►│ transport-sim  ...   │
                                      └──────────────────────────┘                        └──────────────────────┘
 ```
