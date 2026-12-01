@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Git Cheat Sheet</title>
+<style>
+:root{--bg:#fff;--fg:#1c2330;--muted:#5b6678;--line:#d9dee7;--panel:#f4f6fa;--accent:#0b63c5;--code:#eef1f6;--bad:#fdecea;--badline:#d64b3c}
+@media (prefers-color-scheme:dark){:root{--bg:#14171c;--fg:#e2e6ee;--muted:#9aa5b8;--line:#2d3541;--panel:#1b2028;--accent:#6aa9ff;--code:#222934;--bad:#2e1a19;--badline:#c65a4d}}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:900px;margin:0 auto;padding:28px 20px 70px}
+h1{font-size:30px;margin:0 0 6px} h2{margin:36px 0 8px;font-size:20px} .lead{color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:15px} th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top} th{background:var(--panel)}
+table{table-layout:fixed} th:first-child,td:first-child{width:36%} code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px;background:var(--code);padding:2px 6px;border-radius:4px}
+table.danger{border-color:var(--badline)} table.danger th{background:var(--bad)} table.danger td:first-child code{background:var(--bad)}
+.tips li{margin:4px 0} a{color:var(--accent)}
+@media (max-width:640px){th:first-child,td:first-child{width:46%} td code{word-break:break-all}}
+</style></head><body><main>
+<h1>Git cheat sheet</h1>
+<p class="lead">The commands you need for the PLC demo simulations. The development branch is <code>claude/optimistic-ramanujan-0bcprr</code>. Back to the <a href="index.html">manual</a>.</p>
+<h2>Daily use</h2><table class=""><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody><tr><td><code>git status</code></td><td>what changed locally (run it before and after anything unfamiliar)</td></tr><tr><td><code>git pull</code></td><td>fetch and merge the latest commits from GitHub</td></tr><tr><td><code>git log --oneline -10</code></td><td>the last 10 commits, one line each</td></tr><tr><td><code>git diff</code></td><td>unstaged changes (add --stat for a summary)</td></tr><tr><td><code>git show &lt;commit&gt;</code></td><td>what one commit changed</td></tr></tbody></table><h2>When git pull complains about local changes</h2><table class=""><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody><tr><td><code>git stash</code></td><td>put the local changes aside</td></tr><tr><td><code>git pull</code></td><td>now the pull works</td></tr><tr><td><code>git stash pop</code></td><td>bring the changes back (a conflict may need fixing by hand)</td></tr><tr><td><code>git checkout -- &lt;file&gt;</code></td><td>throw away the local changes in one file</td></tr><tr><td><code>git checkout -- .</code></td><td>throw away ALL local changes (cannot be undone)</td></tr></tbody></table><h2>Saving your own changes</h2><table class=""><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody><tr><td><code>git add &lt;file&gt;</code></td><td>stage a file (git add -A stages everything)</td></tr><tr><td><code>git commit -m &quot;what and why&quot;</code></td><td>save the staged changes as a commit</td></tr><tr><td><code>git push</code></td><td>send your commits to GitHub</td></tr></tbody></table><h2>Branches</h2><table class=""><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody><tr><td><code>git branch</code></td><td>list local branches (* marks the current one)</td></tr><tr><td><code>git switch &lt;branch&gt;</code></td><td>change branch (git switch -c &lt;name&gt; creates one)</td></tr><tr><td><code>git fetch</code></td><td>download new commits without merging them</td></tr><tr><td><code>git merge &lt;branch&gt;</code></td><td>merge another branch into the current one</td></tr></tbody></table><h2>Going back (looking, not destroying)</h2><table class=""><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody><tr><td><code>git checkout 790ba9e</code></td><td>look at the state before the one-window viewer (detached HEAD)</td></tr><tr><td><code>git switch -</code></td><td>go back to the branch you came from</td></tr><tr><td><code>git revert &lt;commit&gt;</code></td><td>a new commit that undoes an old one (safe, keeps the history)</td></tr></tbody></table>
+<h2>Careful: these destroy work</h2>
+<table class="danger"><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody><tr><td><code>git reset --hard &lt;commit&gt;</code></td><td>moves the branch and throws away everything after it</td></tr><tr><td><code>git clean -fd</code></td><td>deletes untracked files</td></tr><tr><td><code>git push --force</code></td><td>overwrites the remote branch</td></tr></tbody></table>
+<h2>Tips</h2>
+<ul class="tips">
+<li>Run <code>git status</code> before and after anything unfamiliar.</li>
+<li><code>logs/</code>, <code>.venv/</code> and <code>__pycache__/</code> are ignored. If Git shows them as changed, your copy of <code>.gitignore</code> is old: <code>git checkout -- logs</code> and pull again.</li>
+<li>Never commit passwords or tokens. If you did, tell the maintainer before pushing.</li>
+<li><code>git pull</code> stops with “Your local changes would be overwritten” when you changed a file that the new commits also change: use <code>git stash</code> (keep your changes) or <code>git checkout -- &lt;file&gt;</code> (drop them).</li>
+</ul>
+</main></body></html>
