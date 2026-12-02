@@ -8,7 +8,7 @@ extends Node3D
 ##
 ## Direction 1 = west-east road, direction 2 = north-south road (model x = east, model y = south = Godot z).
 ## Traffic lights show what is really lit (command and lamp not broken); a broken lamp gets an orange diamond.
-## Yellow lamp at a pedestrian light post = request acknowledged by the PLC (I_YPDnA), lit ONLY by that output,
+## Yellow lamp on top of the push button at a pedestrian light post (same size) = request acknowledged by the PLC (I_YPDnA), lit ONLY by that output,
 ## the push button box on the pole does not light up.  Orange loops on the road = vehicle detectors.  I_XF (hardware fault) = box at the top; a collision shows as red cars.
 ##
 ## Run:  godot --path godot -- [--port 9878] [--cmd-port 9879]
@@ -276,8 +276,8 @@ func _ped_head(x: float, z: float, face: Vector3, group: int) -> void:
 	bulb_g.scale = Vector3(1.0, 1.0, FLAT)
 	_add_broken_mark(rn, root, Vector3(0, 3.0, 0.27))
 	_add_broken_mark(gn, root, Vector3(0, 2.4, 0.27))
-	# request acknowledged: yellow lamp in a box on top of the pole; push button on the pole (identical on every pedestrian pole)
-	var rl := _box(Vector3(0.34, 0.26, 0.34), Vector3(0, 3.46, 0), _mat(Color(1.0, 0.85, 0.1).darkened(0.7)), root)
+	# push button on the pole (identical on every pedestrian pole) with the yellow access lamp (I_YPDnA) directly on top of it, same size
+	var rl := _box(Vector3(0.18, 0.18, 0.1), Vector3(0, 1.49, -0.08), _mat(Color(1.0, 0.85, 0.1).darkened(0.7)), root)
 	if not req_lamps.has(group):
 		req_lamps[group] = []
 	req_lamps[group].append(rl)
