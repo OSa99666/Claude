@@ -43,3 +43,4 @@ shared findings: CODESYS 1000 ms publishing-interval issue and `publishing_inter
 - CONFIRMED by the user: the window title reads correctly with the re-applied title (PLC Controlled).
 - Scene can be hosted by the one-window viewer `../godot-all` (copied by its tools/sync.py): `_set_window_title` returns if the node has meta "embedded"; `port` / `cmd_port` are set by the viewer before `_ready`.
 - Godot (user request): the T1 side frame on the side-conveyor side is cut open (BELT_W wide) in front of every ejector: items are pushed onto T2..T5 without passing through metal.  Not run in Godot - user checks.
+- Godot: automatic UI scale (`_apply_ui_scale`): content scale factor = max(1, window height / 1080), canvas_items mode, so panel / HUD text grows on higher resolutions (3D unchanged).  Not run in Godot - user checks.

@@ -82,6 +82,17 @@ func _set_window_title() -> void:
 	DisplayServer.window_set_title("%s  (%s)" % [base, "Mock PLC" if plc_mode == "mock" else "PLC Controlled"])
 
 
+## UI scale: the panel and HUD were laid out for a 1080 pixel high window; on a higher window everything is enlarged in proportion
+## (3D keeps the full resolution; at 1080 or below nothing changes).
+func _apply_ui_scale() -> void:
+	if has_meta("embedded"):
+		return                                          # hosted in the one-window viewer: it scales its own viewports
+	var w := get_window()
+	w.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	w.content_scale_size = Vector2i.ZERO
+	w.content_scale_factor = maxf(1.0, float(w.size.y) / 1080.0)
+
+
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	for i in args.size():
@@ -93,6 +104,9 @@ func _ready() -> void:
 			plc_mode = args[i + 1]
 	_set_window_title()
 	call_deferred("_set_window_title")
+	_apply_ui_scale()
+	if not has_meta("embedded"):
+		get_window().size_changed.connect(_apply_ui_scale)
 	var title_timer := Timer.new()                              # Godot re-applies its own title (with " (DEBUG)") at startup / on focus changes
 	title_timer.wait_time = 0.5
 	title_timer.autostart = true

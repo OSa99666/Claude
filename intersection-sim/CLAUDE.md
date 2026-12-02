@@ -28,3 +28,4 @@ Same pattern as the other sims (`../level-sim` is the closest: Bool/Int IO, mock
 - CONFIRMED by the user (supersedes the previous line): the yellow access lamp is lit ONLY when I_YPD1A / I_YPD2A is on; the push button does not light it (the parallel wiring is done in the PLC program, not in the simulation).
 - CONFIRMED by the user: a button press must not light anything in the view: the push button box on the pole no longer turns orange when pressed (only the yellow lamp lights, by I_YPD1A / I_YPD2A).  Not run in Godot - user checks.
 - Godot (user request): the pedestrian yellow access lamp now sits directly on top of the push button, same size (0.18 x 0.18 x 0.1 box at y 1.49) instead of the box on top of the pole.  Not run in Godot - user checks.
+- Godot: automatic UI scale (`_apply_ui_scale`): content scale factor = max(1, window height / 1080), canvas_items mode, so panel / HUD text grows on higher resolutions (3D unchanged).  Not run in Godot - user checks.

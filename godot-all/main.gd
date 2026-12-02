@@ -50,6 +50,22 @@ func _ready() -> void:
 	_on_tab_changed(0)
 
 
+## The simulations' panels and HUDs are laid out for a 1080 pixel high view: on a higher window their 2D part is enlarged in proportion
+## (size_2d_override with stretch; the 3D picture keeps the full resolution).
+func _update_scale() -> void:
+	for sv in viewports:
+		var v := sv as SubViewport
+		var k := maxf(1.0, float(v.size.y) / 1080.0)
+		var want := Vector2i(roundi(float(v.size.x) / k), roundi(float(v.size.y) / k))
+		if v.size_2d_override != want:
+			v.size_2d_override = want
+		v.size_2d_override_stretch = true
+
+
+func _process(_delta: float) -> void:
+	_update_scale()
+
+
 func _on_tab_changed(idx: int) -> void:
 	for i in viewports.size():
 		(viewports[i] as SubViewport).gui_disable_input = i != idx      # only the visible simulation gets the keyboard / mouse
