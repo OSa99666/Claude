@@ -53,6 +53,10 @@ func _ready() -> void:
 ## The simulations' panels and HUDs are laid out for a 1080 pixel high view: on a higher window their 2D part is enlarged in proportion
 ## (size_2d_override with stretch; the 3D picture keeps the full resolution).
 func _update_scale() -> void:
+	var wk := maxf(1.0, float(get_window().size.y) / 1080.0)
+	var fs := roundi(16.0 * wk)                         # the tab headers live in the root window, which is not content-scaled: scale their font
+	if tabs.get_theme_font_size("font_size") != fs:
+		tabs.add_theme_font_size_override("font_size", fs)
 	for sv in viewports:
 		var v := sv as SubViewport
 		var k := maxf(1.0, float(v.size.y) / 1080.0)
